@@ -1,0 +1,3098 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AquaVault — Manajemen & Katalog Ikan Akuarium</title>
+
+    <!-- Font Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif']
+                    },
+                    colors: {
+                        ocean: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            200: '#bae6fd',
+                            300: '#7dd3fc',
+                            400: '#38bdf8',
+                            500: '#0ea5e9',
+                            600: '#0284c7',
+                            700: '#0369a1',
+                            800: '#075985',
+                            900: '#0c4a6e',
+                            950: '#082f49'
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- QRCode.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <!-- html5-qrcode -->
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+    <!-- jsPDF & autoTable -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background: linear-gradient(180deg, #f0f9ff 0%, #f8fafc 45%, #eef7ff 100%);
+            min-height: 100vh;
+            color: #0f172a;
+        }
+        .ocean-banner {
+            background: linear-gradient(135deg, #082f49 0%, #0369a1 55%, #0284c7 100%);
+        }
+        .qr-canvas-box canvas,
+        .qr-canvas-box img {
+            margin: 0 auto;
+            border-radius: 12px;
+        }
+        #qr-reader video {
+            border-radius: 12px;
+            object-fit: cover;
+        }
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #print-area, #print-area * {
+                visibility: visible;
+            }
+            #print-area {
+                position: fixed;
+                left: 0;
+                top: 0;
+                width: 100%;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                padding: 24px;
+            }
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-ocean-200 selection:text-ocean-950">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-3 sm:px-0"></div>
+
+    <!-- Top Navigation Bar -->
+    <header class="ocean-banner text-white shadow-lg sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                <!-- Brand -->
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-2xl bg-white/15 backdrop-blur-md border border-white/25 flex items-center justify-center shadow-inner shrink-0">
+                        <i data-lucide="waves" class="w-6 h-6 text-cyan-200"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight">AquaVault</h1>
+                            <span class="text-[11px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-cyan-400/20 text-cyan-100 border border-cyan-300/30">
+                                Katalog & QR Akuarium
+                            </span>
+                        </div>
+                        <p class="text-xs sm:text-sm text-sky-100/90">
+                            Manajemen data ikan, foto, jadwal makan pagi/sore, tanggal masuk/keluar & backup Google Drive
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="openFormModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-ocean-950 font-bold text-xs sm:text-sm shadow transition cursor-pointer">
+                        <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                        <span>Tambah Ikan</span>
+                    </button>
+
+                    <button onclick="openTankConditionModal(true)" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white font-semibold text-xs sm:text-sm transition cursor-pointer">
+                        <i data-lucide="plus-square" class="w-4 h-4 text-cyan-200"></i>
+                        <span>Tambah Akuarium</span>
+                    </button>
+
+                    <button onclick="openScannerModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white font-semibold text-xs sm:text-sm transition cursor-pointer">
+                        <i data-lucide="scan-line" class="w-4 h-4 text-cyan-200"></i>
+                        <span>Scan QR & Cek Harian</span>
+                    </button>
+
+                    <button onclick="exportToExcel()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/90 hover:bg-emerald-400 text-white font-semibold text-xs sm:text-sm transition cursor-pointer">
+                        <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                        <span>Ekspor Excel</span>
+                    </button>
+
+                    <button onclick="exportToPDF()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-500/90 hover:bg-rose-400 text-white font-semibold text-xs sm:text-sm transition cursor-pointer">
+                        <i data-lucide="file-text" class="w-4 h-4"></i>
+                        <span>Ekspor PDF</span>
+                    </button>
+
+                    <button onclick="openLogsModal()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-semibold text-xs sm:text-sm transition cursor-pointer">
+                        <i data-lucide="history" class="w-4 h-4 text-amber-200"></i>
+                        <span>Log Perubahan</span>
+                        <span id="log-badge-count" class="px-1.5 py-0.2 rounded-full bg-amber-400 text-ocean-950 text-[11px] font-extrabold">0</span>
+                    </button>
+
+                    <button onclick="openDailyCheckModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-400 hover:bg-teal-300 text-ocean-950 font-bold text-xs sm:text-sm shadow transition cursor-pointer">
+                        <i data-lucide="clipboard-check" class="w-4 h-4"></i>
+                        <span>Cek Harian & DB</span>
+                    </button>
+
+                    <button onclick="openDriveModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-950/70 hover:bg-sky-950 border border-cyan-300/30 text-cyan-100 font-semibold text-xs sm:text-sm transition cursor-pointer">
+                        <i data-lucide="hard-drive-upload" class="w-4 h-4 text-cyan-300"></i>
+                        <span>Google Drive</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- Summary Stats Grid -->
+        <section class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+            <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+                <div class="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
+                    <span>Total Spesies</span>
+                    <i data-lucide="fish" class="w-4 h-4 text-ocean-600"></i>
+                </div>
+                <p id="stat-species" class="text-2xl font-extrabold text-ocean-950 mt-1.5">0</p>
+                <p class="text-[11px] text-slate-400 mt-0.5">Jenis ikan terdaftar</p>
+            </div>
+
+            <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+                <div class="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
+                    <span>Total Populasi</span>
+                    <i data-lucide="users" class="w-4 h-4 text-cyan-600"></i>
+                </div>
+                <p id="stat-population" class="text-2xl font-extrabold text-ocean-950 mt-1.5">0</p>
+                <p class="text-[11px] text-slate-400 mt-0.5">Akumulasi ekor</p>
+            </div>
+
+            <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+                <div class="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
+                    <span>Akuarium Aktif</span>
+                    <i data-lucide="box" class="w-4 h-4 text-sky-600"></i>
+                </div>
+                <p id="stat-tanks" class="text-2xl font-extrabold text-ocean-950 mt-1.5">0</p>
+                <p class="text-[11px] text-slate-400 mt-0.5">Kode tangki terdata</p>
+            </div>
+
+            <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+                <div class="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
+                    <span>Makan Hari Ini</span>
+                    <i data-lucide="utensils" class="w-4 h-4 text-emerald-600"></i>
+                </div>
+                <p id="stat-fed" class="text-2xl font-extrabold text-emerald-700 mt-1.5">0/0</p>
+                <p class="text-[11px] text-slate-400 mt-0.5">Spesies sudah makan</p>
+            </div>
+
+            <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm col-span-2 lg:col-span-1">
+                <div class="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
+                    <span>Kondisi Sehat</span>
+                    <i data-lucide="heart-pulse" class="w-4 h-4 text-teal-600"></i>
+                </div>
+                <p id="stat-healthy" class="text-2xl font-extrabold text-ocean-950 mt-1.5">0</p>
+                <p class="text-[11px] text-slate-400 mt-0.5">Status kesehatan sehat</p>
+            </div>
+        </section>
+
+        <!-- Search & Filter Bar -->
+        <section class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm space-y-4">
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+                <!-- Search Input -->
+                <div class="md:col-span-4 relative">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="search-input" oninput="renderCatalog()" placeholder="Cari nama ikan, spesies, kode akuarium, atau alasan..." class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-ocean-500 focus:bg-white transition">
+                </div>
+
+                <!-- Filter Aquarium -->
+                <div class="md:col-span-2">
+                    <select id="filter-tank" onchange="renderCatalog()" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-ocean-500 focus:bg-white transition">
+                        <option value="ALL">Semua Kode Akuarium</option>
+                    </select>
+                </div>
+
+                <!-- Filter Diet -->
+                <div class="md:col-span-2">
+                    <select id="filter-diet" onchange="renderCatalog()" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-ocean-500 focus:bg-white transition">
+                        <option value="ALL">Semua Jenis Pakan</option>
+                        <option value="Herbivora">Herbivora</option>
+                        <option value="Karnivora">Karnivora</option>
+                        <option value="Omnivora">Omnivora</option>
+                    </select>
+                </div>
+
+                <!-- Filter Meal Status -->
+                <div class="md:col-span-2">
+                    <select id="filter-meal" onchange="renderCatalog()" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-ocean-500 focus:bg-white transition">
+                        <option value="ALL">Semua Jadwal Makan</option>
+                        <option value="FED_BOTH">Lengkap (Pagi & Sore)</option>
+                        <option value="FED_PARTIAL">Baru Sebagian (Pagi/Sore)</option>
+                        <option value="NOT_FED">Belum Makan Hari Ini</option>
+                    </select>
+                </div>
+
+                <!-- View Switcher & Reset -->
+                <div class="md:col-span-2 flex items-center justify-end gap-2">
+                    <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+                        <button id="btn-view-cards" onclick="setViewMode('cards')" title="Tampilan Kartu" class="p-2 rounded-lg bg-white text-ocean-700 shadow-sm transition cursor-pointer">
+                            <i data-lucide="layout-grid" class="w-4 h-4"></i>
+                        </button>
+                        <button id="btn-view-table" onclick="setViewMode('table')" title="Tampilan Tabel" class="p-2 rounded-lg text-slate-500 hover:text-slate-800 transition cursor-pointer">
+                            <i data-lucide="table" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                    <button onclick="resetFilters()" title="Reset Filter" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition cursor-pointer">
+                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 text-xs text-slate-500">
+                <p>Menampilkan <strong id="showing-count" class="text-slate-800">0</strong> data ikan</p>
+                <div class="flex flex-wrap items-center gap-2">
+                    <select id="quick-tank-qr" class="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700">
+                        <option value="">Pilih Tangki...</option>
+                    </select>
+                    <button onclick="openQuickTankQr()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-ocean-700 hover:bg-ocean-800 text-white font-semibold transition cursor-pointer">
+                        <i data-lucide="qr-code" class="w-3.5 h-3.5"></i>
+                        <span>Buat QR Tangki</span>
+                    </button>
+                    <button onclick="openTankConditionModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 font-semibold transition cursor-pointer">
+                        <i data-lucide="wrench" class="w-3.5 h-3.5 text-amber-800"></i>
+                        <span>Kondisi & Daftar Akuarium</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Damaged Aquarium Alert Banner -->
+        <div id="tank-alert-banner" class="hidden bg-rose-50 border border-rose-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div class="flex items-start gap-3">
+                <div class="w-9 h-9 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0 mt-0.5">
+                    <i data-lucide="alert-octagon" class="w-5 h-5"></i>
+                </div>
+                <div class="text-xs sm:text-sm">
+                    <p class="font-bold text-rose-900">Peringatan Kondisi Akuarium Rusak / Bermasalah</p>
+                    <p id="tank-alert-text" class="text-rose-700 mt-0.5"></p>
+                </div>
+            </div>
+            <button onclick="openTankConditionModal()" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shrink-0 transition cursor-pointer">
+                Kelola Kondisi
+            </button>
+        </div>
+
+        <!-- Empty State -->
+        <div id="empty-state" class="hidden bg-white rounded-2xl p-12 text-center border border-slate-200/80 shadow-sm">
+            <div class="w-14 h-14 rounded-2xl bg-ocean-50 text-ocean-600 flex items-center justify-center mx-auto mb-3">
+                <i data-lucide="fish-off" class="w-7 h-7"></i>
+            </div>
+            <h3 class="text-base font-bold text-slate-800">Tidak ada data ikan ditemukan</h3>
+            <p class="text-sm text-slate-500 mt-1">Coba ubah kata kunci pencarian, filter, atau tambahkan ikan baru.</p>
+        </div>
+
+        <!-- Cards Grid View -->
+        <section id="cards-view" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5"></section>
+
+        <!-- Table View -->
+        <section id="table-view" class="hidden bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-ocean-50/70 border-b border-slate-200 text-xs font-semibold text-ocean-900 uppercase tracking-wider">
+                            <th class="py-3.5 px-4">Foto & Akuarium</th>
+                            <th class="py-3.5 px-4">Identitas Ikan</th>
+                            <th class="py-3.5 px-4 text-center">Jumlah</th>
+                            <th class="py-3.5 px-4">Makan Hari Ini</th>
+                            <th class="py-3.5 px-4">Kebiasaan Makan</th>
+                            <th class="py-3.5 px-4">Parameter Air</th>
+                            <th class="py-3.5 px-4">Masuk / Keluar</th>
+                            <th class="py-3.5 px-4">Status</th>
+                            <th class="py-3.5 px-4 text-right">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="table-body" class="divide-y divide-slate-100 text-sm"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <!-- MODAL 1: FORM TAMBAH / EDIT IKAN -->
+    <div id="form-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden my-auto">
+            <div class="ocean-banner text-white px-6 py-4 flex items-center justify-between">
+                <h2 id="form-modal-title" class="text-lg font-bold">Tambah Data Ikan Baru</h2>
+                <button onclick="closeFormModal()" class="p-1.5 rounded-lg hover:bg-white/15 transition cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="fish-form" onsubmit="handleFormSubmit(event)" class="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
+                <input type="hidden" id="fish-id">
+                <input type="hidden" id="photo-url">
+
+                <!-- Foto Ikan & Checklist Sudah Makan -->
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center bg-ocean-50/60 border border-ocean-100 rounded-2xl p-4">
+                    <div class="sm:col-span-4 flex flex-col items-center gap-2">
+                        <img id="fish-photo-preview" src="https://placehold.co/320x200/0c4a6e/e0f2fe?text=Foto+Ikan" onerror="this.onerror=null;this.src='https://placehold.co/320x200/0c4a6e/e0f2fe?text=Foto+Ikan';" alt="Pratinjau Foto Ikan" class="w-32 h-24 object-cover rounded-xl border border-slate-200 bg-white shadow-sm">
+                        <div class="flex items-center gap-3">
+                            <label class="text-xs font-semibold text-ocean-700 hover:underline cursor-pointer">
+                                Unggah Foto
+                                <input type="file" id="fish-photo-file" accept="image/*" onchange="handleFishPhotoUpload(event)" class="hidden">
+                            </label>
+                            <button type="button" onclick="clearFishPhoto()" class="text-xs font-medium text-rose-600 hover:underline cursor-pointer">Hapus</button>
+                        </div>
+                    </div>
+
+                    <div class="sm:col-span-8 space-y-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">URL / Tautan Foto Ikan (Opsional)</label>
+                            <input type="text" id="photo-url-input" oninput="syncPhotoPreviewFromInput()" placeholder="https://... atau unggah file foto di samping" class="w-full px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-ocean-500 outline-none">
+                        </div>
+                        <div class="bg-white px-3.5 py-2.5 rounded-xl border border-slate-200 space-y-2">
+                            <span class="block text-xs font-semibold text-slate-700">Checklist Jadwal Makan Hari Ini (Terpisah):</span>
+                            <div class="flex flex-wrap items-center gap-5">
+                                <label class="flex items-center gap-2 cursor-pointer select-none">
+                                    <input type="checkbox" id="fed-morning-checkbox" class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300">
+                                    <span class="text-xs font-semibold text-slate-700">Makan Pagi</span>
+                                </label>
+                                <label class="flex items-center gap-2 cursor-pointer select-none">
+                                    <input type="checkbox" id="fed-evening-checkbox" class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300">
+                                    <span class="text-xs font-semibold text-slate-700">Makan Sore</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Kode / ID Akuarium *</label>
+                        <select id="tank-code-select" onchange="handleTankSelectChange()" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-ocean-500 focus:bg-white outline-none">
+                        </select>
+                        <input type="text" id="tank-code" required placeholder="Misal: AQ-01" class="hidden mt-2 w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm uppercase focus:ring-2 focus:ring-ocean-500 focus:bg-white outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Nama Umum Ikan *</label>
+                        <input type="text" id="common-name" required placeholder="Misal: Clownfish" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-ocean-500 focus:bg-white outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Nama Ilmiah (Spesies) *</label>
+                        <input type="text" id="scientific-name" required placeholder="Misal: Amphiprion ocellaris" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm italic focus:ring-2 focus:ring-ocean-500 focus:bg-white outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Jumlah Ekor *</label>
+                        <input type="number" id="quantity" min="1" required value="1" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-ocean-500 focus:bg-white outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Kebiasaan Makan *</label>
+                        <select id="diet-type" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-ocean-500 focus:bg-white outline-none">
+                            <option value="Omnivora">Omnivora</option>
+                            <option value="Herbivora">Herbivora</option>
+                            <option value="Karnivora">Karnivora</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Status Kesehatan *</label>
+                        <select id="health-status" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-ocean-500 focus:bg-white outline-none">
+                            <option value="Sehat">Sehat</option>
+                            <option value="Karantina">Karantina</option>
+                            <option value="Pemulihan">Pemulihan</option>
+                            <option value="Sakit">Sakit</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Detail Pakan & Frekuensi *</label>
+                    <input type="text" id="diet-detail" required placeholder="Misal: Pelet mikro & artemia beku (2x sehari)" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-ocean-500 focus:bg-white outline-none">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Suhu Air Ideal *</label>
+                        <input type="text" id="water-temp" required placeholder="Misal: 24 - 27 °C" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-ocean-500 focus:bg-white outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">pH Air Ideal *</label>
+                        <input type="text" id="water-ph" required placeholder="Misal: 6.5 - 7.2" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-ocean-500 focus:bg-white outline-none">
+                    </div>
+                </div>
+
+                <!-- Tanggal Masuk, Tanggal Keluar & Alasan Keluar -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Tanggal Masuk *</label>
+                        <input type="date" id="entry-date" required class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-ocean-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Tanggal Keluar</label>
+                        <input type="date" id="exit-date" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-ocean-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Alasan Keluar Akuarium</label>
+                        <input type="text" id="exit-reason" placeholder="Misal: Pindah tangki, diadopsi, karantina..." class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-ocean-500 outline-none">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Catatan Khusus</label>
+                    <textarea id="notes" rows="2" placeholder="Karakteristik perilaku, kecocokan dengan penghuni lain, dll..." class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-ocean-500 focus:bg-white outline-none"></textarea>
+                </div>
+
+                <div class="pt-2 flex items-center justify-end gap-2 border-t border-slate-100">
+                    <button type="button" onclick="closeFormModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition cursor-pointer">
+                        Batal
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-ocean-700 hover:bg-ocean-800 text-white font-bold text-sm shadow transition cursor-pointer">
+                        Simpan Data
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 3: SCANNER QR AKUARIUM & CEK HARIAN INSTAN -->
+    <div id="scanner-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-3xl w-full shadow-2xl border border-slate-200 overflow-hidden my-auto">
+            <div class="ocean-banner text-white px-6 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="scan-line" class="w-5 h-5 text-cyan-200"></i>
+                    <div>
+                        <h3 class="text-lg font-bold">Scan Barcode / QR Akuarium & Cek Harian</h3>
+                        <p class="text-xs text-sky-100">Scan QR tangki untuk langsung mengisi cek makan & kondisi serta memperbarui dashboard</p>
+                    </div>
+                </div>
+                <button onclick="closeScannerModal()" class="p-1.5 rounded-lg hover:bg-white/15 transition cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-5 max-h-[82vh] overflow-y-auto">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+                        <p class="text-xs font-bold uppercase text-slate-700">Kamera / Upload Gambar QR</p>
+                        <div id="qr-reader" class="w-full min-h-[160px] bg-white border border-dashed border-slate-300 rounded-xl flex items-center justify-center text-xs text-slate-400 p-3 text-center">
+                            Arahkan kamera ke QR akuarium atau unggah gambar QR
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" onclick="startCameraScanner()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-ocean-700 hover:bg-ocean-800 text-white font-semibold text-xs cursor-pointer">
+                                <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+                                <span>Mulai Kamera</span>
+                            </button>
+                            <button type="button" onclick="stopCameraScanner()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold text-xs cursor-pointer">
+                                <i data-lucide="square" class="w-3.5 h-3.5"></i>
+                                <span>Stop</span>
+                            </button>
+                            <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-cyan-50 hover:bg-cyan-100 text-ocean-900 border border-cyan-200 font-semibold text-xs cursor-pointer">
+                                <i data-lucide="image-up" class="w-3.5 h-3.5"></i>
+                                <span>Upload QR</span>
+                                <input type="file" accept="image/*" onchange="handleQrImageUpload(event)" class="hidden">
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="bg-ocean-50/60 border border-ocean-100 rounded-2xl p-4 flex flex-col justify-between space-y-3">
+                        <div class="space-y-2">
+                            <p class="text-xs font-bold uppercase text-ocean-900">Simulasi Scan Kode Akuarium</p>
+                            <p class="text-xs text-slate-600">Pilih akuarium di bawah untuk mensimulasikan hasil scan QR/barcode secara langsung.</p>
+                            <select id="sim-tank-select" class="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-800">
+                            </select>
+                        </div>
+                        <button type="button" onclick="simulateScanTank()" class="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs shadow cursor-pointer">
+                            <i data-lucide="qr-code" class="w-4 h-4"></i>
+                            <span>Simulasikan Scan & Cek Harian</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="scan-result-area" class="hidden space-y-3 border-t border-slate-200 pt-4"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 2: QR CODE LABEL IKAN / AKUARIUM -->
+    <div id="qr-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden my-auto">
+            <div class="ocean-banner text-white px-6 py-4 flex items-center justify-between">
+                <h3 id="qr-modal-title" class="text-lg font-bold">QR Label</h3>
+                <button onclick="closeQrModal()" class="p-1.5 rounded-lg hover:bg-white/15 transition cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-4 text-center">
+                <div id="print-area" class="bg-white border border-slate-200 rounded-2xl p-5 space-y-2 shadow-2xs">
+                    <span id="qr-label-badge" class="inline-block px-3 py-1 rounded-full bg-ocean-100 text-ocean-900 text-xs font-extrabold tracking-wider"></span>
+                    <h4 id="qr-label-heading" class="text-base font-extrabold text-slate-900"></h4>
+                    <p id="qr-label-sub" class="text-xs text-slate-500"></p>
+                    <div id="qr-code-container" class="qr-canvas-box py-3 flex items-center justify-center min-h-[206px]"></div>
+                    <p id="qr-payload-preview" class="text-[10px] text-slate-400 break-all font-mono"></p>
+                </div>
+
+                <div id="qr-drive-link-box" class="hidden bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-900 text-left space-y-1">
+                    <p class="font-bold">Tautan PDF di Google Drive:</p>
+                    <a id="qr-drive-link-anchor" href="#" target="_blank" rel="noopener noreferrer" class="text-ocean-700 underline break-all block"></a>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" onclick="downloadQrImage()" class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-ocean-700 hover:bg-ocean-800 text-white font-bold text-xs cursor-pointer">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        <span>Unduh QR</span>
+                    </button>
+                    <button type="button" onclick="window.print()" class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs cursor-pointer">
+                        <i data-lucide="printer" class="w-4 h-4"></i>
+                        <span>Cetak Label</span>
+                    </button>
+                </div>
+
+                <button id="btn-qr-tank-pdf-drive" type="button" onclick="uploadTankPdfAndSetQrLink()" class="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow cursor-pointer">
+                    <i data-lucide="file-up" class="w-4 h-4"></i>
+                    <span>Buat PDF Tangki ke Drive & Update QR</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 4: KONDISI & DAFTAR AKUARIUM -->
+    <div id="tank-condition-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden my-auto">
+            <div class="ocean-banner text-white px-6 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="wrench" class="w-5 h-5 text-amber-200"></i>
+                    <div>
+                        <h3 class="text-lg font-bold">Kondisi & Daftar Akuarium</h3>
+                        <p class="text-xs text-sky-100">Tambah akuarium baru atau atur kondisi tangki (Normal / Perlu Perawatan / Rusak)</p>
+                    </div>
+                </div>
+                <button onclick="closeTankConditionModal()" class="p-1.5 rounded-lg hover:bg-white/15 transition cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-5 max-h-[82vh] overflow-y-auto">
+                <!-- Tambah Akuarium Baru -->
+                <div class="bg-ocean-50/70 border border-ocean-200 rounded-2xl p-4 space-y-3">
+                    <p class="text-xs font-extrabold uppercase tracking-wider text-ocean-950">Tambah Akuarium Baru</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                        <div class="sm:col-span-3">
+                            <input type="text" id="new-tank-code" placeholder="Kode (AQ-04)" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold uppercase">
+                        </div>
+                        <div class="sm:col-span-4">
+                            <input type="text" id="new-tank-name" placeholder="Nama / Lokasi Tangki" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs">
+                        </div>
+                        <div class="sm:col-span-3">
+                            <input type="text" id="new-tank-volume" placeholder="Kapasitas (120 L)" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <button type="button" onclick="addNewTank()" class="w-full px-3 py-2 rounded-xl bg-ocean-700 hover:bg-ocean-800 text-white font-bold text-xs cursor-pointer">
+                                + Tambah
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Form Ubah Kondisi Akuarium -->
+                <form onsubmit="handleTankConditionSubmit(event)" class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+                    <p class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Status & Catatan Kerusakan Akuarium</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Pilih Akuarium</label>
+                            <select id="tank-cond-code" onchange="loadTankConditionToForm()" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold"></select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Nama Akuarium</label>
+                            <input type="text" id="tank-cond-name" placeholder="Opsional" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Kondisi Tangki</label>
+                            <select id="tank-cond-status" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-semibold">
+                                <option value="Normal">Normal</option>
+                                <option value="Perlu Perawatan">Perlu Perawatan</option>
+                                <option value="Rusak">Rusak</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                        <div class="sm:col-span-4">
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Kapasitas / Volume</label>
+                            <input type="text" id="tank-cond-volume" placeholder="Misal: 100 L" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs">
+                        </div>
+                        <div class="sm:col-span-8">
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Catatan Kerusakan / Perawatan</label>
+                            <input type="text" id="tank-cond-notes" placeholder="Misal: Kaca rembes di sudut kiri, pompa filter mati..." class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs">
+                        </div>
+                    </div>
+                    <div class="flex justify-end">
+                        <button type="submit" class="px-4 py-2 rounded-xl bg-ocean-700 hover:bg-ocean-800 text-white font-bold text-xs cursor-pointer">
+                            Simpan Kondisi Akuarium
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Ringkasan Semua Akuarium -->
+                <div class="space-y-2">
+                    <p class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Daftar Akuarium Terdaftar</p>
+                    <div id="tank-condition-summary-list" class="space-y-2 text-xs"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 5: KONFIRMASI HAPUS -->
+    <div id="delete-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 space-y-4 text-center">
+            <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+                <i data-lucide="trash-2" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-base font-bold text-slate-900">Hapus Data Ikan?</h3>
+            <p id="delete-modal-text" class="text-xs text-slate-600"></p>
+            <div class="flex items-center justify-center gap-2 pt-1">
+                <button type="button" onclick="closeDeleteModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs cursor-pointer">Batal</button>
+                <button type="button" onclick="confirmDeleteFish()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs cursor-pointer">Ya, Hapus</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 6: LOG PERUBAHAN DATA IKAN -->
+    <div id="logs-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-3xl w-full shadow-2xl border border-slate-200 overflow-hidden my-auto">
+            <div class="ocean-banner text-white px-6 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="history" class="w-5 h-5 text-amber-200"></i>
+                    <div>
+                        <h3 class="text-lg font-bold">Log Perubahan Data Ikan</h3>
+                        <p class="text-xs text-sky-100">Riwayat penambahan, pengeditan, pengecekan harian & penghapusan data</p>
+                    </div>
+                </div>
+                <button onclick="closeLogsModal()" class="p-1.5 rounded-lg hover:bg-white/15 transition cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <button type="button" onclick="uploadLogsSpreadsheetToDrive()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs cursor-pointer">
+                        <i data-lucide="hard-drive-upload" class="w-4 h-4"></i>
+                        <span>Kirim Log ke Google Drive (.xls)</span>
+                    </button>
+                    <button type="button" onclick="clearActivityLogs()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold text-xs cursor-pointer">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        <span>Bersihkan Log</span>
+                    </button>
+                </div>
+
+                <div id="log-drive-share-box" class="hidden bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-900"></div>
+
+                <div id="logs-list-container" class="space-y-2.5"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 7: BACKUP & EKSPOR GOOGLE DRIVE -->
+    <div id="drive-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-xl w-full shadow-2xl border border-slate-200 overflow-hidden my-auto">
+            <div class="ocean-banner text-white px-6 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="hard-drive-upload" class="w-5 h-5 text-cyan-200"></i>
+                    <div>
+                        <h3 class="text-lg font-bold">Ekspor & Backup Google Drive</h3>
+                        <p class="text-xs text-sky-100">Kirim laporan PDF, Excel (.xls), atau backup JSON ke folder AquaVault</p>
+                    </div>
+                </div>
+                <button onclick="closeDriveModal()" class="p-1.5 rounded-lg hover:bg-white/15 transition cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">URL Web App Google Apps Script</label>
+                    <input type="url" id="apps-script-url" onchange="saveAppsScriptUrl()" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <button type="button" onclick="uploadReportToDrive('pdf')" class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs cursor-pointer">
+                        <i data-lucide="file-text" class="w-4 h-4"></i>
+                        <span>Kirim PDF</span>
+                    </button>
+                    <button type="button" onclick="uploadReportToDrive('xls')" class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs cursor-pointer">
+                        <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                        <span>Kirim Excel</span>
+                    </button>
+                    <button type="button" onclick="uploadReportToDrive('json')" class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-ocean-700 hover:bg-ocean-800 text-white font-bold text-xs cursor-pointer">
+                        <i data-lucide="database" class="w-4 h-4"></i>
+                        <span>Backup JSON</span>
+                    </button>
+                </div>
+
+                <div id="drive-upload-status" class="hidden bg-ocean-50 border border-ocean-200 rounded-xl p-3.5 text-xs text-ocean-950 space-y-1"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 8: PENGECEKAN HARIAN KONDISI IKAN & MAKAN + DATABASE HARIAN -->
+    <div id="daily-check-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-4xl w-full shadow-2xl border border-slate-200 overflow-hidden my-auto">
+            <div class="ocean-banner text-white px-6 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="clipboard-check" class="w-5 h-5 text-teal-200"></i>
+                    <div>
+                        <h3 class="text-lg font-bold">Pengecekan Harian & Database Terupdate</h3>
+                        <p id="daily-check-subtitle" class="text-xs text-sky-100">Tanggal aktif: -</p>
+                    </div>
+                </div>
+                <button onclick="closeDailyCheckModal()" class="p-1.5 rounded-lg hover:bg-white/15 transition cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-5 max-h-[82vh] overflow-y-auto">
+                <!-- Ringkasan & Aksi Cepat -->
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-teal-50/80 border border-teal-200 rounded-2xl p-4">
+                    <div class="text-xs text-slate-700 space-y-0.5">
+                        <p class="font-bold text-ocean-950 text-sm">Database Harian Otomatis (Update Setiap Hari & Setiap Perubahan)</p>
+                        <p id="daily-db-summary">Memuat ringkasan pengecekan hari ini...</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="syncDailyDatabaseSnapshot(true)" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs cursor-pointer">
+                            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                            <span>Update DB Hari Ini</span>
+                        </button>
+                        <button type="button" onclick="uploadDailyDatabaseToDrive()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs cursor-pointer">
+                            <i data-lucide="hard-drive-upload" class="w-3.5 h-3.5"></i>
+                            <span>Kirim DB Harian (.xls)</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="daily-drive-status" class="hidden bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-900"></div>
+
+                <!-- Form Pengecekan Harian Per Ikan -->
+                <form id="daily-check-form" onsubmit="handleDailyCheckSubmit(event)" class="space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Daftar Pengecekan Kondisi & Makan Hari Ini</h4>
+                        <span class="text-[11px] text-slate-500">Centang makan pagi/sore, perbarui kondisi ikan & catatan harian</span>
+                    </div>
+                    <div id="daily-check-rows" class="space-y-2.5"></div>
+                    <div class="pt-2 flex justify-end gap-2 border-t border-slate-100">
+                        <button type="button" onclick="closeDailyCheckModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs cursor-pointer">Tutup</button>
+                        <button type="submit" class="px-5 py-2.5 rounded-xl bg-ocean-700 hover:bg-ocean-800 text-white font-bold text-xs shadow cursor-pointer">Simpan Pengecekan Harian</button>
+                    </div>
+                </form>
+
+                <!-- Riwayat Snapshot Database Harian -->
+                <div class="border-t border-slate-200 pt-4 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Riwayat Database Harian Tersimpan</h4>
+                        <span id="daily-history-count" class="text-xs font-semibold text-ocean-700">0 hari</span>
+                    </div>
+                    <div id="daily-history-list" class="space-y-2"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const STORAGE_KEY_FISH = 'aquavault_fish_db_v2';
+        const STORAGE_KEY_LOGS = 'aquavault_fish_logs_v1';
+        const STORAGE_KEY_TANKS = 'aquavault_tank_conditions_v1';
+        const STORAGE_KEY_DAILY_DB = 'aquavault_daily_db_v1';
+        const STORAGE_KEY_SCRIPT_URL = 'aquavault_apps_script_url_v1';
+        const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyH7KaatfckfZFNIsLgSYTnWsYQZTbVUw0C4jQh5TOO_ar-2QZy9HIYvB2LhnZ4hHk6SQ/exec';
+        const DEFAULT_FISH_PHOTO = 'https://placehold.co/320x200/0c4a6e/e0f2fe?text=Foto+Ikan';
+
+        function getTodayDateString() {
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const d = String(now.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        const DUMMY_FISH_DATA = [
+            {
+                id: 'FISH-101',
+                tankCode: 'AQ-01',
+                commonName: 'Ikan Badut / Clownfish',
+                scientificName: 'Amphiprion ocellaris',
+                quantity: 4,
+                photoUrl: 'https://placehold.co/320x200/0369a1/ffffff?text=Clownfish+(AQ-01)',
+                lastFedDate: getTodayDateString(),
+                fedMorningDate: getTodayDateString(),
+                fedEveningDate: getTodayDateString(),
+                entryDate: '2026-08-10',
+                exitDate: '',
+                exitReason: '',
+                dietType: 'Omnivora',
+                dietDetail: 'Pelet marine mikro & artemia beku (2x sehari: pagi & sore)',
+                waterTemp: '24 - 27 °C',
+                waterPh: '8.1 - 8.4',
+                healthStatus: 'Sehat',
+                notes: 'Hidup berdampingan dengan anemon karang.'
+            },
+            {
+                id: 'FISH-102',
+                tankCode: 'AQ-01',
+                commonName: 'Blue Tang',
+                scientificName: 'Paracanthurus hepatus',
+                quantity: 2,
+                photoUrl: 'https://placehold.co/320x200/0284c7/ffffff?text=Blue+Tang+(AQ-01)',
+                lastFedDate: '',
+                fedMorningDate: getTodayDateString(),
+                fedEveningDate: '',
+                entryDate: '2026-08-15',
+                exitDate: '',
+                exitReason: '',
+                dietType: 'Herbivora',
+                dietDetail: 'Nori / rumput laut & pelet spirulina (2x sehari: pagi & sore)',
+                waterTemp: '24 - 27 °C',
+                waterPh: '8.1 - 8.4',
+                healthStatus: 'Sehat',
+                notes: 'Butuh ruang renang terbuka dan tempat bersembunyi.'
+            },
+            {
+                id: 'FISH-103',
+                tankCode: 'AQ-02',
+                commonName: 'Cardinal Tetra',
+                scientificName: 'Paracheirodon axelrodi',
+                quantity: 18,
+                photoUrl: 'https://placehold.co/320x200/075985/ffffff?text=Cardinal+Tetra+(AQ-02)',
+                lastFedDate: getTodayDateString(),
+                fedMorningDate: getTodayDateString(),
+                fedEveningDate: getTodayDateString(),
+                entryDate: '2026-09-01',
+                exitDate: '',
+                exitReason: '',
+                dietType: 'Omnivora',
+                dietDetail: 'Serpihan halus, mikro pelet & kutu air (2x sehari: pagi & sore)',
+                waterTemp: '23 - 26 °C',
+                waterPh: '6.0 - 6.8',
+                healthStatus: 'Sehat',
+                notes: 'Berenang bergerombol (schooling) di planted tank.'
+            },
+            {
+                id: 'FISH-104',
+                tankCode: 'AQ-03',
+                commonName: 'Arwana Super Red',
+                scientificName: 'Scleropages formosus',
+                quantity: 1,
+                photoUrl: 'https://placehold.co/320x200/082f49/bae6fd?text=Arwana+(AQ-03)',
+                lastFedDate: '',
+                fedMorningDate: '',
+                fedEveningDate: '',
+                entryDate: '2026-07-20',
+                exitDate: '2026-10-12',
+                exitReason: 'Dipindahkan ke akuarium pembesaran utama',
+                dietType: 'Karnivora',
+                dietDetail: 'Udang kupas, jangkrik & pelet arwana (2x sehari: pagi & sore)',
+                waterTemp: '27 - 30 °C',
+                waterPh: '6.5 - 7.2',
+                healthStatus: 'Karantina',
+                notes: 'Pemantauan nafsu makan dan kejernihan air harian.'
+            }
+        ];
+
+        let fishList = [];
+        let activityLogs = [];
+        let tankConditions = {};
+        let dailyDatabase = {};
+        let currentView = 'cards';
+        let deleteTargetId = null;
+        let qrScannerInstance = null;
+        let isCameraRunning = false;
+        let currentQrPayload = '';
+        let currentQrFileName = 'aquavault-qr.png';
+        let currentQrTankCode = '';
+
+        function escapeHTML(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const palette = {
+                success: 'bg-emerald-900 text-emerald-50 border-emerald-500/40',
+                error: 'bg-rose-950 text-rose-50 border-rose-500/40',
+                info: 'bg-ocean-950 text-sky-50 border-cyan-400/40'
+            };
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-xs sm:text-sm font-medium ${palette[type] || palette.info}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => toast.remove(), 4000);
+        }
+
+        function isFedToday(fish) {
+            return isFedMorningToday(fish) && isFedEveningToday(fish);
+        }
+
+        function isFedMorningToday(fish) {
+            if (!fish) return false;
+            const today = getTodayDateString();
+            return fish.fedMorningDate === today || (!fish.fedMorningDate && !fish.fedEveningDate && fish.lastFedDate === today);
+        }
+
+        function isFedEveningToday(fish) {
+            if (!fish) return false;
+            const today = getTodayDateString();
+            return fish.fedEveningDate === today || (!fish.fedMorningDate && !fish.fedEveningDate && fish.lastFedDate === today);
+        }
+
+        function getMealStatusText(fish) {
+            const m = isFedMorningToday(fish);
+            const e = isFedEveningToday(fish);
+            if (m && e) return 'Pagi & Sore (Lengkap)';
+            if (m) return 'Pagi Saja';
+            if (e) return 'Sore Saja';
+            return 'Belum Makan';
+        }
+
+        function getSafePhotoSrc(photoUrl) {
+            const raw = String(photoUrl || '').trim();
+            if (!raw) return DEFAULT_FISH_PHOTO;
+            if (/^https?:\/\//i.test(raw) || raw.startsWith('data:image/')) return raw;
+            return DEFAULT_FISH_PHOTO;
+        }
+
+        function getHealthBadgeClass(status) {
+            switch (status) {
+                case 'Sehat': return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+                case 'Karantina': return 'bg-amber-50 text-amber-700 border-amber-200';
+                case 'Pemulihan': return 'bg-sky-50 text-sky-700 border-sky-200';
+                case 'Sakit': return 'bg-rose-50 text-rose-700 border-rose-200';
+                default: return 'bg-slate-50 text-slate-700 border-slate-200';
+            }
+        }
+
+        function loadDatabase() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_FISH);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) {
+                        fishList = parsed;
+                    } else {
+                        fishList = [...DUMMY_FISH_DATA];
+                        saveDatabase();
+                    }
+                } else {
+                    fishList = [...DUMMY_FISH_DATA];
+                    saveDatabase();
+                }
+            } catch (err) {
+                fishList = [...DUMMY_FISH_DATA];
+            }
+
+            try {
+                const rawLogs = localStorage.getItem(STORAGE_KEY_LOGS);
+                activityLogs = rawLogs ? JSON.parse(rawLogs) : [];
+                if (!Array.isArray(activityLogs)) activityLogs = [];
+            } catch (err) {
+                activityLogs = [];
+            }
+
+            try {
+                const rawTanks = localStorage.getItem(STORAGE_KEY_TANKS);
+                const parsedTanks = rawTanks ? JSON.parse(rawTanks) : {};
+                tankConditions = (parsedTanks && typeof parsedTanks === 'object' && !Array.isArray(parsedTanks)) ? parsedTanks : {};
+            } catch (err) {
+                tankConditions = {};
+            }
+
+            try {
+                const rawDaily = localStorage.getItem(STORAGE_KEY_DAILY_DB);
+                const parsedDaily = rawDaily ? JSON.parse(rawDaily) : {};
+                dailyDatabase = (parsedDaily && typeof parsedDaily === 'object' && !Array.isArray(parsedDaily)) ? parsedDaily : {};
+            } catch (err) {
+                dailyDatabase = {};
+            }
+
+            const savedUrl = localStorage.getItem(STORAGE_KEY_SCRIPT_URL) || DEFAULT_APPS_SCRIPT_URL;
+            const urlInput = document.getElementById('apps-script-url');
+            if (urlInput) urlInput.value = savedUrl;
+        }
+
+        function saveDatabase() {
+            try {
+                localStorage.setItem(STORAGE_KEY_FISH, JSON.stringify(fishList));
+            } catch (err) {
+                showToast('Penyimpanan lokal penuh (mungkin ukuran foto terlalu besar). Gunakan URL foto jika perlu.', 'error');
+            }
+            syncDailyDatabaseSnapshot(false);
+        }
+
+        function updateLogBadge() {
+            const badge = document.getElementById('log-badge-count');
+            if (badge) {
+                badge.textContent = String(Array.isArray(activityLogs) ? activityLogs.length : 0);
+            }
+        }
+
+        function saveLogs() {
+            try {
+                localStorage.setItem(STORAGE_KEY_LOGS, JSON.stringify(activityLogs));
+            } catch (err) {
+                // Abaikan jika penyimpanan penuh
+            }
+            updateLogBadge();
+        }
+
+        function saveTankConditions() {
+            try {
+                localStorage.setItem(STORAGE_KEY_TANKS, JSON.stringify(tankConditions));
+            } catch (err) {
+                // Abaikan jika penyimpanan penuh
+            }
+        }
+
+        function syncDailyDatabaseSnapshot(notify = false) {
+            const today = getTodayDateString();
+            const prevDaySnap = dailyDatabase[today] || {};
+            const prevNotesMap = {};
+            const prevAppetiteMap = {};
+            if (Array.isArray(prevDaySnap.entries)) {
+                prevDaySnap.entries.forEach(item => {
+                    prevNotesMap[item.fishId] = item.dailyNote || '';
+                    prevAppetiteMap[item.fishId] = item.appetite || 'Normal';
+                });
+            }
+
+            const entries = fishList.map(fish => {
+                const m = isFedMorningToday(fish);
+                const e = isFedEveningToday(fish);
+                return {
+                    fishId: fish.id,
+                    tankCode: fish.tankCode || '-',
+                    commonName: fish.commonName || '-',
+                    scientificName: fish.scientificName || '-',
+                    quantity: Number(fish.quantity) || 0,
+                    healthStatus: fish.healthStatus || 'Sehat',
+                    fedMorning: m,
+                    fedEvening: e,
+                    mealSummary: getMealStatusText(fish),
+                    appetite: fish.dailyAppetite || prevAppetiteMap[fish.id] || 'Normal',
+                    dailyNote: fish.dailyCheckNote || prevNotesMap[fish.id] || '',
+                    entryDate: fish.entryDate || '-',
+                    exitDate: fish.exitDate || '-'
+                };
+            });
+
+            const totalPopulation = entries.reduce((sum, item) => sum + item.quantity, 0);
+            const checkedCount = entries.filter(item => item.fedMorning || item.fedEvening || item.dailyNote).length;
+
+            dailyDatabase[today] = {
+                date: today,
+                updatedAt: new Date().toLocaleString('id-ID'),
+                totalSpecies: entries.length,
+                totalPopulation,
+                checkedCount,
+                entries
+            };
+
+            const sortedKeys = Object.keys(dailyDatabase).sort().reverse();
+            if (sortedKeys.length > 30) {
+                sortedKeys.slice(30).forEach(oldKey => {
+                    delete dailyDatabase[oldKey];
+                });
+            }
+
+            try {
+                localStorage.setItem(STORAGE_KEY_DAILY_DB, JSON.stringify(dailyDatabase));
+            } catch (err) {
+                // Abaikan jika penyimpanan penuh
+            }
+
+            if (notify) {
+                renderDailyCheckModalContent();
+                showToast(`Database harian (${today}) berhasil diperbarui!`, 'success');
+            }
+        }
+
+        function openDailyCheckModal() {
+            syncDailyDatabaseSnapshot(false);
+            renderDailyCheckModalContent();
+            document.getElementById('daily-check-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeDailyCheckModal() {
+            document.getElementById('daily-check-modal').classList.add('hidden');
+        }
+
+        function renderDailyCheckModalContent() {
+            const today = getTodayDateString();
+            const subtitle = document.getElementById('daily-check-subtitle');
+            const summaryEl = document.getElementById('daily-db-summary');
+            const rowsEl = document.getElementById('daily-check-rows');
+            const historyEl = document.getElementById('daily-history-list');
+            const historyCountEl = document.getElementById('daily-history-count');
+
+            if (subtitle) subtitle.textContent = `Tanggal aktif: ${today}`;
+
+            const snap = dailyDatabase[today] || {
+                updatedAt: new Date().toLocaleString('id-ID'),
+                totalSpecies: fishList.length,
+                totalPopulation: fishList.reduce((s, f) => s + (Number(f.quantity) || 0), 0),
+                checkedCount: 0,
+                entries: []
+            };
+
+            if (summaryEl) {
+                summaryEl.textContent = `Update terakhir: ${snap.updatedAt} • ${snap.totalSpecies} spesies (${snap.totalPopulation} ekor) • ${snap.checkedCount}/${snap.totalSpecies} ikan tercek hari ini.`;
+            }
+
+            if (rowsEl) {
+                if (!fishList.length) {
+                    rowsEl.innerHTML = `<p class="text-xs text-slate-500 text-center py-4">Belum ada data ikan untuk dicek.</p>`;
+                } else {
+                    rowsEl.innerHTML = fishList.map(fish => {
+                        const m = isFedMorningToday(fish);
+                        const e = isFedEveningToday(fish);
+                        const savedEntry = (snap.entries || []).find(item => String(item.fishId) === String(fish.id));
+                        const appetiteVal = fish.dailyAppetite || savedEntry?.appetite || 'Normal';
+                        const noteVal = fish.dailyCheckNote || savedEntry?.dailyNote || '';
+
+                        return `
+                            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5 text-xs">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div>
+                                        <span class="font-bold text-ocean-900">${escapeHTML(fish.tankCode)}</span>
+                                        <span class="font-bold text-slate-800 ml-1">${escapeHTML(fish.commonName)}</span>
+                                        <span class="italic text-slate-500">(${escapeHTML(fish.scientificName)}) • ${Number(fish.quantity)} ekor</span>
+                                    </div>
+                                    <div class="flex items-center gap-3">
+                                        <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold ${m ? 'text-emerald-700' : 'text-slate-600'}">
+                                            <input type="checkbox" data-daily-morning="${escapeHTML(fish.id)}" ${m ? 'checked' : ''} class="w-4 h-4 rounded text-emerald-600 border-slate-300">
+                                            <span>Makan Pagi</span>
+                                        </label>
+                                        <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold ${e ? 'text-emerald-700' : 'text-slate-600'}">
+                                            <input type="checkbox" data-daily-evening="${escapeHTML(fish.id)}" ${e ? 'checked' : ''} class="w-4 h-4 rounded text-emerald-600 border-slate-300">
+                                            <span>Makan Sore</span>
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                                    <div class="sm:col-span-3">
+                                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Kondisi Kesehatan</label>
+                                        <select data-daily-health="${escapeHTML(fish.id)}" class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs">
+                                            ${['Sehat', 'Karantina', 'Pemulihan', 'Sakit'].map(st => `<option value="${st}" ${fish.healthStatus === st ? 'selected' : ''}>${st}</option>`).join('')}
+                                        </select>
+                                    </div>
+                                    <div class="sm:col-span-3">
+                                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Nafsu Makan</label>
+                                        <select data-daily-appetite="${escapeHTML(fish.id)}" class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs">
+                                            ${['Rakus / Sangat Baik', 'Normal', 'Menurun', 'Tidak Mau Makan'].map(ap => `<option value="${ap}" ${appetiteVal === ap ? 'selected' : ''}>${ap}</option>`).join('')}
+                                        </select>
+                                    </div>
+                                    <div class="sm:col-span-6">
+                                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Catatan Pengecekan Harian</label>
+                                        <input type="text" data-daily-note="${escapeHTML(fish.id)}" value="${escapeHTML(noteVal)}" placeholder="Contoh: Berenang aktif, sirip utuh, sisa pakan habis..." class="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs">
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                }
+            }
+
+            const keys = Object.keys(dailyDatabase).sort().reverse();
+            if (historyCountEl) historyCountEl.textContent = `${keys.length} hari tersimpan`;
+            if (historyEl) {
+                if (!keys.length) {
+                    historyEl.innerHTML = `<p class="text-xs text-slate-500">Belum ada arsip database harian.</p>`;
+                } else {
+                    historyEl.innerHTML = keys.map(dateKey => {
+                        const dSnap = dailyDatabase[dateKey];
+                        return `
+                            <div class="flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs">
+                                <div>
+                                    <span class="font-extrabold text-ocean-900">${escapeHTML(dSnap.date)}</span>
+                                    <span class="text-slate-600 ml-2">${Number(dSnap.totalSpecies)} spesies • ${Number(dSnap.totalPopulation)} ekor • ${Number(dSnap.checkedCount)} tercek</span>
+                                </div>
+                                <span class="text-[11px] text-slate-400">Update: ${escapeHTML(dSnap.updatedAt || '-')}</span>
+                            </div>
+                        `;
+                    }).join('');
+                }
+            }
+        }
+
+        function handleDailyCheckSubmit(event) {
+            event.preventDefault();
+            const today = getTodayDateString();
+            const changesCount = [];
+
+            fishList = fishList.map(fish => {
+                const id = String(fish.id);
+                const mEl = document.querySelector(`[data-daily-morning="${CSS.escape(id)}"]`);
+                const eEl = document.querySelector(`[data-daily-evening="${CSS.escape(id)}"]`);
+                const hEl = document.querySelector(`[data-daily-health="${CSS.escape(id)}"]`);
+                const aEl = document.querySelector(`[data-daily-appetite="${CSS.escape(id)}"]`);
+                const nEl = document.querySelector(`[data-daily-note="${CSS.escape(id)}"]`);
+
+                const nextM = mEl ? mEl.checked : isFedMorningToday(fish);
+                const nextE = eEl ? eEl.checked : isFedEveningToday(fish);
+                const nextHealth = hEl ? hEl.value : fish.healthStatus;
+                const nextAppetite = aEl ? aEl.value : (fish.dailyAppetite || 'Normal');
+                const nextNote = nEl ? nEl.value.trim() : (fish.dailyCheckNote || '');
+
+                const prevM = isFedMorningToday(fish);
+                const prevE = isFedEveningToday(fish);
+                if (prevM !== nextM || prevE !== nextE || fish.healthStatus !== nextHealth || (fish.dailyAppetite || 'Normal') !== nextAppetite || (fish.dailyCheckNote || '') !== nextNote) {
+                    changesCount.push(`${fish.commonName} (${fish.tankCode}): Makan ${nextM || nextE ? `${nextM ? 'Pagi' : ''}${nextM && nextE ? '+' : ''}${nextE ? 'Sore' : ''}` : 'Belum'}, Kondisi ${nextHealth}, Nafsu ${nextAppetite}${nextNote ? ` [${nextNote}]` : ''}`);
+                }
+
+                return {
+                    ...fish,
+                    fedMorningDate: nextM ? today : (fish.fedMorningDate && fish.fedMorningDate !== today ? fish.fedMorningDate : ''),
+                    fedEveningDate: nextE ? today : (fish.fedEveningDate && fish.fedEveningDate !== today ? fish.fedEveningDate : ''),
+                    lastFedDate: (nextM || nextE) ? today : (fish.lastFedDate && fish.lastFedDate !== today ? fish.lastFedDate : ''),
+                    healthStatus: nextHealth,
+                    dailyAppetite: nextAppetite,
+                    dailyCheckNote: nextNote
+                };
+            });
+
+            saveDatabase();
+            syncDailyDatabaseSnapshot(false);
+            if (changesCount.length) {
+                recordFishActivity('EDIT', {
+                    tankCode: 'HARIAN',
+                    commonName: `Cek Harian (${today})`,
+                    scientificName: 'Pengecekan Kondisi & Makan'
+                }, changesCount.slice(0, 15));
+            }
+            renderCatalog();
+            renderDailyCheckModalContent();
+            showToast(`Pengecekan harian (${today}) & database tersimpan!`, 'success');
+        }
+
+        function buildDailyDatabaseExcelHtml() {
+            const today = getTodayDateString();
+            const snap = dailyDatabase[today];
+            const entries = snap?.entries || [];
+            return `
+                <html>
+                <head><meta charset="UTF-8"></head>
+                <body>
+                    <h3>Database Harian Kondisi Ikan & Makan — ${escapeHTML(today)} (Update: ${escapeHTML(snap?.updatedAt || new Date().toLocaleString('id-ID'))})</h3>
+                    <table>
+                        <thead>
+                            <tr style="background-color:#0369a1;color:#ffffff;font-weight:bold;">
+                                <th style="border:1px solid #0284c7;padding:8px;">No</th>
+                                <th style="border:1px solid #0284c7;padding:8px;">Tanggal</th>
+                                <th style="border:1px solid #0284c7;padding:8px;">Akuarium</th>
+                                <th style="border:1px solid #0284c7;padding:8px;">Nama Ikan</th>
+                                <th style="border:1px solid #0284c7;padding:8px;">Jumlah</th>
+                                <th style="border:1px solid #0284c7;padding:8px;">Makan Pagi</th>
+                                <th style="border:1px solid #0284c7;padding:8px;">Makan Sore</th>
+                                <th style="border:1px solid #0284c7;padding:8px;">Kondisi</th>
+                                <th style="border:1px solid #0284c7;padding:8px;">Nafsu Makan</th>
+                                <th style="border:1px solid #0284c7;padding:8px;">Catatan Cek Harian</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${entries.map((row, i) => `
+                                <tr>
+                                    <td style="border:1px solid #cbd5e1;padding:6px;text-align:center;">${i + 1}</td>
+                                    <td style="border:1px solid #cbd5e1;padding:6px;">${escapeHTML(today)}</td>
+                                    <td style="border:1px solid #cbd5e1;padding:6px;font-weight:bold;">${escapeHTML(row.tankCode)}</td>
+                                    <td style="border:1px solid #cbd5e1;padding:6px;">${escapeHTML(row.commonName)}</td>
+                                    <td style="border:1px solid #cbd5e1;padding:6px;text-align:right;">${Number(row.quantity)}</td>
+                                    <td style="border:1px solid #cbd5e1;padding:6px;text-align:center;">${row.fedMorning ? 'Sudah' : 'Belum'}</td>
+                                    <td style="border:1px solid #cbd5e1;padding:6px;text-align:center;">${row.fedEvening ? 'Sudah' : 'Belum'}</td>
+                                    <td style="border:1px solid #cbd5e1;padding:6px;">${escapeHTML(row.healthStatus)}</td>
+                                    <td style="border:1px solid #cbd5e1;padding:6px;">${escapeHTML(row.appetite)}</td>
+                                    <td style="border:1px solid #cbd5e1;padding:6px;">${escapeHTML(row.dailyNote || '-')}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </body>
+                </html>
+            `;
+        }
+
+        async function uploadDailyDatabaseToDrive() {
+            const box = document.getElementById('daily-drive-status');
+            if (!box) return;
+            syncDailyDatabaseSnapshot(false);
+            box.classList.remove('hidden');
+            box.textContent = 'Mengunggah database harian ke folder AquaVault di Google Drive...';
+            try {
+                const today = getTodayDateString();
+                const html = buildDailyDatabaseExcelHtml();
+                const fileName = `AquaVault-Database-Harian-${today}.xls`;
+                const result = await sendPayloadToAppsScript({
+                    fileName,
+                    mimeType: 'application/vnd.ms-excel',
+                    base64Data: utf8ToBase64('\ufeff' + html),
+                    folderName: 'AquaVault'
+                });
+                box.innerHTML = `
+                    <p class="font-bold text-emerald-900">Database harian berhasil dikirim ke folder AquaVault!</p>
+                    ${result.url ? `<a href="${escapeHTML(result.url)}" target="_blank" rel="noopener noreferrer" class="text-ocean-700 underline break-all block">${escapeHTML(result.url)}</a>` : ''}
+                `;
+                showToast('Database harian berhasil dikirim ke Google Drive!', 'success');
+            } catch (err) {
+                box.innerHTML = `<p class="font-bold text-rose-700">Gagal: ${escapeHTML(err.message)}</p>`;
+                showToast(err.message || 'Gagal mengirim database harian ke Drive.', 'error');
+            }
+        }
+
+        function getTankConditionInfo(tankCode) {
+            const code = String(tankCode || '').toUpperCase().trim();
+            const entry = tankConditions[code];
+            return {
+                code,
+                name: entry?.name || '',
+                volume: entry?.volume || '',
+                status: entry?.status || 'Normal',
+                notes: entry?.notes || ''
+            };
+        }
+
+        function getTankConditionBadgeClass(status) {
+            switch (status) {
+                case 'Rusak':
+                    return 'bg-rose-100 text-rose-800 border-rose-300';
+                case 'Perlu Perawatan':
+                    return 'bg-amber-100 text-amber-900 border-amber-300';
+                default:
+                    return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+            }
+        }
+
+        function openTankConditionModal(focusNewTank = false) {
+            const select = document.getElementById('tank-cond-code');
+            const codes = getUniqueTanks();
+            Object.keys(tankConditions).forEach(k => {
+                if (!codes.includes(k)) codes.push(k);
+            });
+            codes.sort();
+
+            const prev = select.value;
+            select.innerHTML = codes.length
+                ? codes.map(c => `<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`).join('')
+                : `<option value="">-- Belum ada akuarium --</option>`;
+            if (codes.includes(prev)) select.value = prev;
+
+            loadTankConditionToForm();
+            renderTankConditionSummaryList();
+            document.getElementById('tank-condition-modal').classList.remove('hidden');
+            if (focusNewTank) {
+                setTimeout(() => document.getElementById('new-tank-code')?.focus(), 50);
+            }
+            lucide.createIcons();
+        }
+
+        function addNewTank() {
+            const codeInput = document.getElementById('new-tank-code');
+            const nameInput = document.getElementById('new-tank-name');
+            const volInput = document.getElementById('new-tank-volume');
+            const code = String(codeInput?.value || '').toUpperCase().trim();
+            const name = String(nameInput?.value || '').trim();
+            const volume = String(volInput?.value || '').trim();
+
+            if (!code) {
+                showToast('Masukkan kode akuarium baru (misal: AQ-04).', 'error');
+                codeInput?.focus();
+                return;
+            }
+
+            const existing = tankConditions[code] || {};
+            tankConditions[code] = {
+                name: name || existing.name || '',
+                volume: volume || existing.volume || '',
+                status: existing.status || 'Normal',
+                notes: existing.notes || ''
+            };
+            saveTankConditions();
+
+            recordFishActivity('TAMBAH', {
+                tankCode: code,
+                commonName: name ? `Akuarium ${code} (${name})` : `Akuarium ${code}`,
+                scientificName: 'Master Akuarium'
+            }, [
+                `Mendaftarkan akuarium ${code}${name ? ` (${name})` : ''}${volume ? ` • Kapasitas ${volume}` : ''}`
+            ]);
+
+            codeInput.value = '';
+            nameInput.value = '';
+            volInput.value = '';
+
+            refreshTankDropdowns();
+            const select = document.getElementById('tank-cond-code');
+            const allCodes = getUniqueTanks();
+            Object.keys(tankConditions).forEach(k => {
+                if (!allCodes.includes(k)) allCodes.push(k);
+            });
+            allCodes.sort();
+            select.innerHTML = allCodes.map(c => `<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`).join('');
+            select.value = code;
+
+            loadTankConditionToForm();
+            renderTankConditionSummaryList();
+            renderTankAlertBanner();
+            showToast(`Akuarium baru ${code} ditambahkan!`, 'success');
+        }
+
+        function renderTankAlertBanner() {
+            const banner = document.getElementById('tank-alert-banner');
+            const alertText = document.getElementById('tank-alert-text');
+            if (!banner || !alertText) return;
+
+            const codes = getUniqueTanks();
+            const problematic = codes
+                .map(c => getTankConditionInfo(c))
+                .filter(info => info.status === 'Rusak' || info.status === 'Perlu Perawatan');
+
+            if (!problematic.length) {
+                banner.classList.add('hidden');
+                alertText.textContent = '';
+                return;
+            }
+
+            const summary = problematic.map(info => {
+                const label = info.name ? `${info.code} (${info.name})` : info.code;
+                const detail = info.notes ? ` — ${info.notes}` : '';
+                return `${label}: ${info.status}${detail}`;
+            }).join(' • ');
+
+            alertText.textContent = summary;
+            banner.classList.remove('hidden');
+        }
+
+        function closeTankConditionModal() {
+            const modal = document.getElementById('tank-condition-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function loadTankConditionToForm() {
+            const codeSelect = document.getElementById('tank-cond-code');
+            const nameInput = document.getElementById('tank-cond-name');
+            const volInput = document.getElementById('tank-cond-volume');
+            const statusSelect = document.getElementById('tank-cond-status');
+            const notesInput = document.getElementById('tank-cond-notes');
+            if (!codeSelect) return;
+
+            const code = String(codeSelect.value || '').toUpperCase().trim();
+            if (!code) {
+                if (nameInput) nameInput.value = '';
+                if (volInput) volInput.value = '';
+                if (statusSelect) statusSelect.value = 'Normal';
+                if (notesInput) notesInput.value = '';
+                return;
+            }
+
+            const info = getTankConditionInfo(code);
+            if (nameInput) nameInput.value = info.name;
+            if (volInput) volInput.value = info.volume;
+            if (statusSelect) statusSelect.value = info.status;
+            if (notesInput) notesInput.value = info.notes;
+        }
+
+        function renderTankConditionSummaryList() {
+            const listEl = document.getElementById('tank-condition-summary-list');
+            if (!listEl) return;
+
+            const codes = getUniqueTanks();
+            if (!codes.length) {
+                listEl.innerHTML = `<p class="text-slate-500">Belum ada data akuarium terdaftar.</p>`;
+                return;
+            }
+
+            listEl.innerHTML = codes.map(code => {
+                const info = getTankConditionInfo(code);
+                const fishCount = fishList.filter(f => (f.tankCode || '').toUpperCase() === code).length;
+                const popCount = fishList
+                    .filter(f => (f.tankCode || '').toUpperCase() === code)
+                    .reduce((sum, f) => sum + (Number(f.quantity) || 0), 0);
+
+                return `
+                    <div class="flex flex-wrap items-center justify-between gap-2 bg-white px-3 py-2 rounded-lg border border-slate-200/90">
+                        <div>
+                            <span class="font-bold text-slate-800">${escapeHTML(info.code)}</span>
+                            ${info.name ? `<span class="text-slate-600"> — ${escapeHTML(info.name)}</span>` : ''}
+                            ${info.volume ? `<span class="text-slate-400"> (${escapeHTML(info.volume)})</span>` : ''}
+                            <span class="text-[11px] text-slate-500 block">${fishCount} spesies • ${popCount} ekor${info.notes ? ` • ${escapeHTML(info.notes)}` : ''}</span>
+                        </div>
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${getTankConditionBadgeClass(info.status)}">${escapeHTML(info.status)}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function handleTankConditionSubmit(event) {
+            event.preventDefault();
+            const code = String(document.getElementById('tank-cond-code')?.value || '').toUpperCase().trim();
+            if (!code) {
+                showToast('Pilih atau tambahkan kode akuarium terlebih dahulu.', 'error');
+                return;
+            }
+
+            const prevInfo = getTankConditionInfo(code);
+            const name = String(document.getElementById('tank-cond-name')?.value || '').trim();
+            const volume = String(document.getElementById('tank-cond-volume')?.value || '').trim();
+            const status = document.getElementById('tank-cond-status')?.value || 'Normal';
+            const notes = String(document.getElementById('tank-cond-notes')?.value || '').trim();
+
+            tankConditions[code] = { name, volume, status, notes };
+            saveTankConditions();
+
+            const changes = [];
+            if (prevInfo.status !== status) changes.push(`Kondisi Tangki: ${prevInfo.status} -> ${status}`);
+            if (prevInfo.name !== name && name) changes.push(`Nama Tangki: ${name}`);
+            if (prevInfo.volume !== volume && volume) changes.push(`Kapasitas: ${volume}`);
+            if ((prevInfo.notes || '') !== notes) changes.push(`Catatan Kondisi: ${notes || '-'}`);
+            if (!changes.length) changes.push(`Memperbarui kondisi akuarium ${code} (${status})`);
+
+            recordFishActivity('EDIT', {
+                tankCode: code,
+                commonName: name ? `Akuarium ${code} (${name})` : `Akuarium ${code}`,
+                scientificName: 'Status Akuarium'
+            }, changes);
+
+            renderTankConditionSummaryList();
+            renderCatalog();
+            showToast(`Kondisi akuarium ${code} (${status}) berhasil disimpan!`, status === 'Rusak' ? 'error' : 'success');
+        }
+
+        function recordFishActivity(action, fish, details = []) {
+            activityLogs.unshift({
+                id: 'LOG-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+                timestamp: new Date().toLocaleString('id-ID'),
+                action,
+                tankCode: fish.tankCode || '-',
+                commonName: fish.commonName || '-',
+                scientificName: fish.scientificName || '-',
+                details
+            });
+            if (activityLogs.length > 200) activityLogs.length = 200;
+            saveLogs();
+        }
+
+        function buildFishDiffSummary(prevItem, nextItem) {
+            const changes = [];
+            if (prevItem.tankCode !== nextItem.tankCode) changes.push(`Akuarium: ${prevItem.tankCode} -> ${nextItem.tankCode}`);
+            if (prevItem.commonName !== nextItem.commonName) changes.push(`Nama: ${prevItem.commonName} -> ${nextItem.commonName}`);
+            if (Number(prevItem.quantity) !== Number(nextItem.quantity)) changes.push(`Jumlah: ${prevItem.quantity} -> ${nextItem.quantity} ekor`);
+            const prevM = isFedMorningToday(prevItem);
+            const nextM = isFedMorningToday(nextItem);
+            const prevE = isFedEveningToday(prevItem);
+            const nextE = isFedEveningToday(nextItem);
+            if (prevM !== nextM) {
+                changes.push(`Makan Pagi (${getTodayDateString()}): ${prevM ? 'Sudah' : 'Belum'} -> ${nextM ? 'Sudah' : 'Belum'}`);
+            }
+            if (prevE !== nextE) {
+                changes.push(`Makan Sore (${getTodayDateString()}): ${prevE ? 'Sudah' : 'Belum'} -> ${nextE ? 'Sudah' : 'Belum'}`);
+            }
+            if ((prevItem.photoUrl || '') !== (nextItem.photoUrl || '')) changes.push('Foto ikan diperbarui');
+            if ((prevItem.entryDate || '') !== (nextItem.entryDate || '')) changes.push(`Tgl Masuk: ${prevItem.entryDate || '-'} -> ${nextItem.entryDate || '-'}`);
+            if ((prevItem.exitDate || '') !== (nextItem.exitDate || '')) changes.push(`Tgl Keluar: ${prevItem.exitDate || '-'} -> ${nextItem.exitDate || '-'}`);
+            if ((prevItem.exitReason || '') !== (nextItem.exitReason || '')) changes.push(`Alasan Keluar: ${prevItem.exitReason || '-'} -> ${nextItem.exitReason || '-'}`);
+            if (prevItem.dietType !== nextItem.dietType || prevItem.dietDetail !== nextItem.dietDetail) {
+                changes.push(`Pakan: ${prevItem.dietType} (${prevItem.dietDetail}) -> ${nextItem.dietType} (${nextItem.dietDetail})`);
+            }
+            if (prevItem.waterTemp !== nextItem.waterTemp || prevItem.waterPh !== nextItem.waterPh) {
+                changes.push(`Air: ${prevItem.waterTemp}, pH ${prevItem.waterPh} -> ${nextItem.waterTemp}, pH ${nextItem.waterPh}`);
+            }
+            if (prevItem.healthStatus !== nextItem.healthStatus) changes.push(`Status: ${prevItem.healthStatus} -> ${nextItem.healthStatus}`);
+            if ((prevItem.notes || '') !== (nextItem.notes || '')) changes.push('Catatan diperbarui');
+            return changes.length ? changes : ['Data diperbarui'];
+        }
+
+        function getUniqueTanks() {
+            const set = new Set();
+            fishList.forEach(f => {
+                if (f.tankCode) set.add(String(f.tankCode).toUpperCase());
+            });
+            Object.keys(tankConditions).forEach(code => {
+                if (code) set.add(String(code).toUpperCase());
+            });
+            return Array.from(set).sort();
+        }
+
+        function refreshTankDropdowns() {
+            const tanks = getUniqueTanks();
+            const filterTank = document.getElementById('filter-tank');
+            const quickTank = document.getElementById('quick-tank-qr');
+            const simTank = document.getElementById('sim-tank-select');
+
+            if (filterTank) {
+                const prev = filterTank.value;
+                filterTank.innerHTML = `<option value="ALL">Semua Kode Akuarium</option>` +
+                    tanks.map(t => `<option value="${escapeHTML(t)}">${escapeHTML(t)}</option>`).join('');
+                if (tanks.includes(prev)) filterTank.value = prev;
+            }
+
+            if (quickTank) {
+                const prev = quickTank.value;
+                quickTank.innerHTML = `<option value="">Pilih Tangki...</option>` +
+                    tanks.map(t => `<option value="${escapeHTML(t)}">${escapeHTML(t)}</option>`).join('');
+                if (tanks.includes(prev)) quickTank.value = prev;
+            }
+
+            if (simTank) {
+                const prev = simTank.value;
+                simTank.innerHTML = tanks.map(t => {
+                    const count = fishList.filter(f => (f.tankCode || '').toUpperCase() === t).length;
+                    return `<option value="${escapeHTML(t)}">${escapeHTML(t)} (${count} spesies)</option>`;
+                }).join('');
+                if (tanks.includes(prev)) simTank.value = prev;
+            }
+        }
+
+        function updateStatsAndFilters() {
+            const totalSpecies = fishList.length;
+            const totalPopulation = fishList.reduce((acc, f) => acc + (Number(f.quantity) || 0), 0);
+            const tanks = getUniqueTanks();
+            const fedCount = fishList.filter(f => isFedMorningToday(f) || isFedEveningToday(f)).length;
+            const healthyCount = fishList.filter(f => f.healthStatus === 'Sehat').length;
+
+            document.getElementById('stat-species').textContent = String(totalSpecies);
+            document.getElementById('stat-population').textContent = String(totalPopulation);
+            document.getElementById('stat-tanks').textContent = String(tanks.length);
+            document.getElementById('stat-fed').textContent = `${fedCount}/${totalSpecies}`;
+            document.getElementById('stat-healthy').textContent = String(healthyCount);
+
+            refreshTankDropdowns();
+            renderTankAlertBanner();
+            updateLogBadge();
+        }
+
+        function getFilteredFish() {
+            const query = (document.getElementById('search-input')?.value || '').trim().toLowerCase();
+            const tankFilter = document.getElementById('filter-tank')?.value || 'ALL';
+            const dietFilter = document.getElementById('filter-diet')?.value || 'ALL';
+            const mealFilter = document.getElementById('filter-meal')?.value || 'ALL';
+
+            return fishList.filter(fish => {
+                const matchesTank = tankFilter === 'ALL' || (fish.tankCode || '').toUpperCase() === tankFilter;
+                const matchesDiet = dietFilter === 'ALL' || fish.dietType === dietFilter;
+                const m = isFedMorningToday(fish);
+                const e = isFedEveningToday(fish);
+                const matchesMeal = mealFilter === 'ALL'
+                    || (mealFilter === 'FED_BOTH' && m && e)
+                    || (mealFilter === 'FED_PARTIAL' && (m !== e))
+                    || (mealFilter === 'NOT_FED' && !m && !e);
+                const haystack = [
+                    fish.tankCode,
+                    fish.commonName,
+                    fish.scientificName,
+                    fish.dietType,
+                    fish.dietDetail,
+                    fish.healthStatus,
+                    fish.entryDate,
+                    fish.exitDate,
+                    fish.exitReason,
+                    fish.notes
+                ].join(' ').toLowerCase();
+                const matchesQuery = !query || haystack.includes(query);
+                return matchesTank && matchesDiet && matchesMeal && matchesQuery;
+            });
+        }
+
+        function toggleFishFedToday(fishId, session = 'morning') {
+            const idx = fishList.findIndex(f => String(f.id) === String(fishId));
+            if (idx === -1) return;
+            const current = { ...fishList[idx] };
+            const today = getTodayDateString();
+            const mNow = isFedMorningToday(current);
+            const eNow = isFedEveningToday(current);
+
+            const nextMorning = session === 'morning' ? (!mNow ? today : '') : (mNow ? today : '');
+            const nextEvening = session === 'evening' ? (!eNow ? today : '') : (eNow ? today : '');
+            const nextLastFed = (nextMorning || nextEvening) ? today : '';
+
+            const updated = {
+                ...current,
+                fedMorningDate: nextMorning,
+                fedEveningDate: nextEvening,
+                lastFedDate: nextLastFed
+            };
+            fishList[idx] = updated;
+            saveDatabase();
+
+            const sessionLabel = session === 'evening' ? 'Sore' : 'Pagi';
+            const isNowChecked = session === 'evening' ? Boolean(nextEvening) : Boolean(nextMorning);
+            recordFishActivity('EDIT', updated, [
+                `Jadwal Makan ${sessionLabel} (${today}): ${isNowChecked ? 'Sudah Makan' : 'Belum Makan'}`
+            ]);
+            renderCatalog();
+            showToast(`${updated.commonName} (${sessionLabel}) ditandai ${isNowChecked ? 'sudah makan' : 'belum makan'}!`, isNowChecked ? 'success' : 'info');
+        }
+
+        function setViewMode(mode) {
+            currentView = mode;
+            const btnCards = document.getElementById('btn-view-cards');
+            const btnTable = document.getElementById('btn-view-table');
+            if (mode === 'table') {
+                btnTable.className = 'p-2 rounded-lg bg-white text-ocean-700 shadow-sm transition cursor-pointer';
+                btnCards.className = 'p-2 rounded-lg text-slate-500 hover:text-slate-800 transition cursor-pointer';
+            } else {
+                btnCards.className = 'p-2 rounded-lg bg-white text-ocean-700 shadow-sm transition cursor-pointer';
+                btnTable.className = 'p-2 rounded-lg text-slate-500 hover:text-slate-800 transition cursor-pointer';
+            }
+            renderCatalog();
+        }
+
+        function resetFilters() {
+            document.getElementById('search-input').value = '';
+            document.getElementById('filter-tank').value = 'ALL';
+            document.getElementById('filter-diet').value = 'ALL';
+            document.getElementById('filter-meal').value = 'ALL';
+            renderCatalog();
+        }
+
+        function renderCatalog() {
+            updateStatsAndFilters();
+            const filtered = getFilteredFish();
+            const emptyState = document.getElementById('empty-state');
+            const cardsView = document.getElementById('cards-view');
+            const tableView = document.getElementById('table-view');
+            const tableBody = document.getElementById('table-body');
+            const showingCountEl = document.getElementById('showing-count');
+            if (showingCountEl) showingCountEl.textContent = String(filtered.length);
+
+            if (!filtered.length) {
+                emptyState.classList.remove('hidden');
+                cardsView.classList.add('hidden');
+                tableView.classList.add('hidden');
+                lucide.createIcons();
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+
+            if (currentView === 'table') {
+                cardsView.classList.add('hidden');
+                tableView.classList.remove('hidden');
+                tableBody.innerHTML = filtered.map(fish => {
+                    const fedM = isFedMorningToday(fish);
+                    const fedE = isFedEveningToday(fish);
+                    const safePhoto = escapeHTML(getSafePhotoSrc(fish.photoUrl));
+                    return `
+                        <tr class="hover:bg-ocean-50/40 transition">
+                            <td class="py-3.5 px-4 whitespace-nowrap">
+                                <div class="flex items-center gap-2.5">
+                                    <img src="${safePhoto}" onerror="this.onerror=null;this.src='${DEFAULT_FISH_PHOTO}';" alt="${escapeHTML(fish.commonName)}" class="w-12 h-10 object-cover rounded-lg border border-slate-200 bg-slate-100 shrink-0">
+                                    <div>
+                                        <span class="font-bold text-ocean-800 block">${escapeHTML(fish.tankCode)}</span>
+                                        ${(() => {
+                                            const tc = getTankConditionInfo(fish.tankCode);
+                                            return tc.status !== 'Normal' ? `<span class="inline-block mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold border ${getTankConditionBadgeClass(tc.status)}">Tangki: ${escapeHTML(tc.status)}</span>` : '';
+                                        })()}
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="py-3.5 px-4">
+                                <p class="font-semibold text-slate-800">${escapeHTML(fish.commonName)}</p>
+                                <p class="text-xs italic text-slate-500">${escapeHTML(fish.scientificName)}</p>
+                            </td>
+                            <td class="py-3.5 px-4 text-center font-semibold text-slate-700 whitespace-nowrap">${Number(fish.quantity)} ekor</td>
+                            <td class="py-3.5 px-4 whitespace-nowrap">
+                                <div class="flex flex-col gap-1 text-xs">
+                                    <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold ${fedM ? 'text-emerald-700' : 'text-amber-700'}">
+                                        <input type="checkbox" ${fedM ? 'checked' : ''} onchange="toggleFishFedToday('${escapeHTML(fish.id)}', 'morning')" class="w-3.5 h-3.5 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300">
+                                        <span>Pagi</span>
+                                    </label>
+                                    <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold ${fedE ? 'text-emerald-700' : 'text-amber-700'}">
+                                        <input type="checkbox" ${fedE ? 'checked' : ''} onchange="toggleFishFedToday('${escapeHTML(fish.id)}', 'evening')" class="w-3.5 h-3.5 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300">
+                                        <span>Sore</span>
+                                    </label>
+                                </div>
+                            </td>
+                            <td class="py-3.5 px-4">
+                                <span class="inline-block text-xs font-semibold px-2 py-0.5 rounded-md bg-ocean-100 text-ocean-800 mb-0.5">${escapeHTML(fish.dietType)}</span>
+                                <p class="text-xs text-slate-600 max-w-xs">${escapeHTML(fish.dietDetail)}</p>
+                            </td>
+                            <td class="py-3.5 px-4 text-xs text-slate-600 whitespace-nowrap">
+                                <div>Suhu: <strong>${escapeHTML(fish.waterTemp)}</strong></div>
+                                <div>pH: <strong>${escapeHTML(fish.waterPh)}</strong></div>
+                            </td>
+                            <td class="py-3.5 px-4 text-xs text-slate-600">
+                                <div>Masuk: <strong>${escapeHTML(fish.entryDate || '-')}</strong></div>
+                                <div>Keluar: <strong>${escapeHTML(fish.exitDate || '-')}</strong></div>
+                                ${fish.exitReason ? `<div class="text-[11px] text-rose-700">Alasan: ${escapeHTML(fish.exitReason)}</div>` : ''}
+                            </td>
+                            <td class="py-3.5 px-4 whitespace-nowrap">
+                                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${getHealthBadgeClass(fish.healthStatus)}">${escapeHTML(fish.healthStatus)}</span>
+                            </td>
+                            <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                                <div class="inline-flex items-center gap-1">
+                                    <button onclick="openFishQrModal('${escapeHTML(fish.id)}')" title="QR Ikan" class="p-2 text-ocean-700 hover:bg-ocean-50 rounded-lg transition cursor-pointer">
+                                        <i data-lucide="qr-code" class="w-4 h-4"></i>
+                                    </button>
+                                    <button onclick="openFormModal('${escapeHTML(fish.id)}')" title="Edit" class="p-2 text-slate-600 hover:bg-slate-100 rounded-lg transition cursor-pointer">
+                                        <i data-lucide="pencil" class="w-4 h-4"></i>
+                                    </button>
+                                    <button onclick="openDeleteModal('${escapeHTML(fish.id)}')" title="Hapus" class="p-2 text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer">
+                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            } else {
+                tableView.classList.add('hidden');
+                cardsView.classList.remove('hidden');
+                cardsView.innerHTML = filtered.map(fish => {
+                    const fedM = isFedMorningToday(fish);
+                    const fedE = isFedEveningToday(fish);
+                    const safePhoto = escapeHTML(getSafePhotoSrc(fish.photoUrl));
+                    return `
+                        <article class="bg-white rounded-2xl border border-slate-200/90 shadow-sm hover:shadow-md transition flex flex-col justify-between overflow-hidden">
+                            <div class="relative h-36 w-full bg-slate-100 border-b border-slate-100 overflow-hidden">
+                                <img src="${safePhoto}" onerror="this.onerror=null;this.src='${DEFAULT_FISH_PHOTO}';" alt="${escapeHTML(fish.commonName)}" class="w-full h-full object-cover">
+                                <div class="absolute top-3 left-3 flex items-center gap-1.5">
+                                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-ocean-950/85 backdrop-blur-xs text-white text-xs font-bold tracking-wide">
+                                        <i data-lucide="box" class="w-3.5 h-3.5 text-cyan-300"></i>
+                                        ${escapeHTML(fish.tankCode)}
+                                    </span>
+                                    ${(() => {
+                                        const tc = getTankConditionInfo(fish.tankCode);
+                                        return tc.status !== 'Normal'
+                                            ? `<span class="inline-flex items-center px-2 py-1 rounded-lg text-[11px] font-bold border shadow-xs ${getTankConditionBadgeClass(tc.status)}">Tangki ${escapeHTML(tc.status)}</span>`
+                                            : '';
+                                    })()}
+                                </div>
+                                <div class="absolute top-3 right-3">
+                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border shadow-xs ${getHealthBadgeClass(fish.healthStatus)}">
+                                        ${escapeHTML(fish.healthStatus)}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div class="p-5 space-y-3">
+                                <div>
+                                    <h3 class="text-base font-bold text-slate-800 leading-snug">${escapeHTML(fish.commonName)}</h3>
+                                    <p class="text-xs italic text-slate-500">${escapeHTML(fish.scientificName)}</p>
+                                </div>
+
+                                <div class="flex items-center justify-between gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200/80">
+                                    <span class="text-xs font-semibold text-slate-700">Makan 2x/Hari:</span>
+                                    <div class="flex items-center gap-3">
+                                        <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs font-semibold ${fedM ? 'text-emerald-700' : 'text-slate-600'} select-none">
+                                            <input type="checkbox" ${fedM ? 'checked' : ''} onchange="toggleFishFedToday('${escapeHTML(fish.id)}', 'morning')" class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300">
+                                            <span>Pagi</span>
+                                        </label>
+                                        <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs font-semibold ${fedE ? 'text-emerald-700' : 'text-slate-600'} select-none">
+                                            <input type="checkbox" ${fedE ? 'checked' : ''} onchange="toggleFishFedToday('${escapeHTML(fish.id)}', 'evening')" class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300">
+                                            <span>Sore</span>
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-2 gap-2 text-xs bg-slate-50 p-3 rounded-xl border border-slate-100">
+                                    <div>
+                                        <span class="text-slate-400 block">Populasi</span>
+                                        <span class="font-bold text-slate-700">${Number(fish.quantity)} ekor</span>
+                                    </div>
+                                    <div>
+                                        <span class="text-slate-400 block">Kebiasaan Makan</span>
+                                        <span class="font-bold text-ocean-800">${escapeHTML(fish.dietType)}</span>
+                                    </div>
+                                    <div>
+                                        <span class="text-slate-400 block">Suhu Ideal</span>
+                                        <span class="font-semibold text-slate-700">${escapeHTML(fish.waterTemp)}</span>
+                                    </div>
+                                    <div>
+                                        <span class="text-slate-400 block">pH Ideal</span>
+                                        <span class="font-semibold text-slate-700">${escapeHTML(fish.waterPh)}</span>
+                                    </div>
+                                    <div>
+                                        <span class="text-slate-400 block">Tanggal Masuk</span>
+                                        <span class="font-semibold text-slate-700">${escapeHTML(fish.entryDate || '-')}</span>
+                                    </div>
+                                    <div>
+                                        <span class="text-slate-400 block">Tanggal Keluar</span>
+                                        <span class="font-semibold text-slate-700">${escapeHTML(fish.exitDate || '-')}</span>
+                                    </div>
+                                </div>
+
+                                ${fish.exitReason ? `<p class="text-xs text-rose-800 bg-rose-50 border border-rose-200/80 px-3 py-1.5 rounded-xl"><strong class="font-semibold">Alasan Keluar:</strong> ${escapeHTML(fish.exitReason)}</p>` : ''}
+
+                                ${(() => {
+                                    const tc = getTankConditionInfo(fish.tankCode);
+                                    return tc.status !== 'Normal'
+                                        ? `<p class="text-xs text-amber-950 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-xl"><strong class="font-semibold">Kondisi Akuarium (${escapeHTML(tc.code)}):</strong> ${escapeHTML(tc.status)}${tc.notes ? ` — ${escapeHTML(tc.notes)}` : ''}</p>`
+                                        : '';
+                                })()}
+
+                                <div class="text-xs text-slate-600">
+                                    <span class="font-semibold text-slate-700">Pakan:</span> ${escapeHTML(fish.dietDetail)}
+                                </div>
+
+                                ${fish.notes ? `<p class="text-xs text-slate-500 bg-ocean-50/50 border-l-2 border-ocean-400 pl-2.5 py-1 rounded-r">${escapeHTML(fish.notes)}</p>` : ''}
+                            </div>
+
+                            <div class="px-5 py-3 bg-slate-50/90 border-t border-slate-100 flex items-center justify-between gap-2">
+                                <button onclick="openFishQrModal('${escapeHTML(fish.id)}')" class="inline-flex items-center gap-1.5 text-xs font-semibold text-ocean-700 hover:text-ocean-900 bg-ocean-100/70 hover:bg-ocean-100 px-3 py-1.5 rounded-lg transition cursor-pointer">
+                                    <i data-lucide="qr-code" class="w-3.5 h-3.5"></i>
+                                    <span>QR Label</span>
+                                </button>
+                                <div class="flex items-center gap-1">
+                                    <button onclick="openFormModal('${escapeHTML(fish.id)}')" class="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-200/70 px-2.5 py-1.5 rounded-lg transition cursor-pointer">
+                                        <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                        <span>Edit</span>
+                                    </button>
+                                    <button onclick="openDeleteModal('${escapeHTML(fish.id)}')" class="inline-flex items-center gap-1 text-xs font-medium text-rose-600 hover:text-rose-700 hover:bg-rose-50 px-2.5 py-1.5 rounded-lg transition cursor-pointer">
+                                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                        <span>Hapus</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </article>
+                    `;
+                }).join('');
+            }
+
+            lucide.createIcons();
+        }
+
+        function handleFishPhotoUpload(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            if (!file.type.startsWith('image/')) {
+                showToast('Pilih file gambar yang valid.', 'error');
+                event.target.value = '';
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = () => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    const maxDim = 480;
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > h && w > maxDim) {
+                        h = Math.round((h * maxDim) / w);
+                        w = maxDim;
+                    } else if (h >= w && h > maxDim) {
+                        w = Math.round((w * maxDim) / h);
+                        h = maxDim;
+                    }
+                    canvas.width = Math.max(1, w);
+                    canvas.height = Math.max(1, h);
+                    const ctx = canvas.getContext('2d');
+                    if (ctx) {
+                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                        const compressed = canvas.toDataURL('image/jpeg', 0.72);
+                        document.getElementById('photo-url').value = compressed;
+                        document.getElementById('photo-url-input').value = '';
+                        document.getElementById('fish-photo-preview').src = compressed;
+                        showToast('Foto ikan berhasil dimuat!', 'success');
+                    }
+                };
+                img.onerror = () => showToast('Gagal membaca gambar ikan.', 'error');
+                img.src = String(reader.result || '');
+            };
+            reader.onerror = () => showToast('Gagal memproses file foto.', 'error');
+            reader.readAsDataURL(file);
+            event.target.value = '';
+        }
+
+        function syncPhotoPreviewFromInput() {
+            const inputVal = document.getElementById('photo-url-input').value.trim();
+            if (inputVal) {
+                document.getElementById('photo-url').value = inputVal;
+                document.getElementById('fish-photo-preview').src = getSafePhotoSrc(inputVal);
+            } else {
+                const currentHidden = document.getElementById('photo-url').value;
+                document.getElementById('fish-photo-preview').src = getSafePhotoSrc(currentHidden);
+            }
+        }
+
+        function clearFishPhoto() {
+            document.getElementById('photo-url').value = DEFAULT_FISH_PHOTO;
+            document.getElementById('photo-url-input').value = '';
+            document.getElementById('fish-photo-preview').src = DEFAULT_FISH_PHOTO;
+        }
+
+        function populateTankCodeDropdown(selectedCode = '') {
+            const select = document.getElementById('tank-code-select');
+            const customInput = document.getElementById('tank-code');
+            if (!select || !customInput) return;
+
+            const tanks = getUniqueTanks();
+            const normalizedSelected = String(selectedCode || '').toUpperCase().trim();
+
+            const optionsHtml = tanks.map(code => {
+                const info = getTankConditionInfo(code);
+                const labelParts = [code];
+                if (info.name) labelParts.push(info.name);
+                if (info.status && info.status !== 'Normal') labelParts.push(`[${info.status}]`);
+                return `<option value="${escapeHTML(code)}">${escapeHTML(labelParts.join(' — '))}</option>`;
+            });
+
+            optionsHtml.push(`<option value="__CUSTOM__">+ Ketik Kode Akuarium Baru...</option>`);
+            select.innerHTML = optionsHtml.join('');
+
+            if (normalizedSelected && tanks.includes(normalizedSelected)) {
+                select.value = normalizedSelected;
+                customInput.value = normalizedSelected;
+                customInput.classList.add('hidden');
+            } else if (normalizedSelected) {
+                select.value = '__CUSTOM__';
+                customInput.value = normalizedSelected;
+                customInput.classList.remove('hidden');
+            } else if (tanks.length > 0) {
+                select.value = tanks[0];
+                customInput.value = tanks[0];
+                customInput.classList.add('hidden');
+            } else {
+                select.value = '__CUSTOM__';
+                customInput.value = '';
+                customInput.classList.remove('hidden');
+            }
+        }
+
+        function handleTankSelectChange() {
+            const select = document.getElementById('tank-code-select');
+            const customInput = document.getElementById('tank-code');
+            if (!select || !customInput) return;
+
+            if (select.value === '__CUSTOM__') {
+                customInput.classList.remove('hidden');
+                if (getUniqueTanks().includes(customInput.value.trim().toUpperCase())) {
+                    customInput.value = '';
+                }
+                customInput.focus();
+            } else {
+                customInput.value = select.value;
+                customInput.classList.add('hidden');
+            }
+        }
+
+        function openFormModal(fishId = null) {
+            const modal = document.getElementById('form-modal');
+            const title = document.getElementById('form-modal-title');
+            document.getElementById('fish-form').reset();
+            document.getElementById('fish-id').value = '';
+            document.getElementById('entry-date').value = getTodayDateString();
+            document.getElementById('exit-date').value = '';
+            document.getElementById('exit-reason').value = '';
+            document.getElementById('fed-morning-checkbox').checked = false;
+            document.getElementById('fed-evening-checkbox').checked = false;
+            document.getElementById('photo-url').value = DEFAULT_FISH_PHOTO;
+            document.getElementById('photo-url-input').value = '';
+            document.getElementById('fish-photo-preview').src = DEFAULT_FISH_PHOTO;
+            populateTankCodeDropdown('');
+
+            if (fishId) {
+                const found = fishList.find(f => f.id === fishId);
+                if (!found) return;
+                const photoVal = getSafePhotoSrc(found.photoUrl);
+                title.textContent = 'Edit Data Ikan';
+                document.getElementById('fish-id').value = found.id;
+                populateTankCodeDropdown(found.tankCode);
+                document.getElementById('tank-code').value = found.tankCode;
+                document.getElementById('common-name').value = found.commonName;
+                document.getElementById('scientific-name').value = found.scientificName;
+                document.getElementById('quantity').value = found.quantity;
+                document.getElementById('fed-morning-checkbox').checked = isFedMorningToday(found);
+                document.getElementById('fed-evening-checkbox').checked = isFedEveningToday(found);
+                document.getElementById('photo-url').value = photoVal;
+                document.getElementById('photo-url-input').value = photoVal.startsWith('data:image/') ? '' : photoVal;
+                document.getElementById('fish-photo-preview').src = photoVal;
+                document.getElementById('diet-type').value = found.dietType;
+                document.getElementById('diet-detail').value = found.dietDetail;
+                document.getElementById('water-temp').value = found.waterTemp;
+                document.getElementById('water-ph').value = found.waterPh;
+                document.getElementById('health-status').value = found.healthStatus;
+                document.getElementById('entry-date').value = found.entryDate || getTodayDateString();
+                document.getElementById('exit-date').value = found.exitDate || '';
+                document.getElementById('exit-reason').value = found.exitReason || '';
+                document.getElementById('notes').value = found.notes || '';
+            } else {
+                title.textContent = 'Tambah Data Ikan Baru';
+            }
+
+            modal.classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeFormModal() {
+            document.getElementById('form-modal').classList.add('hidden');
+        }
+
+        function handleFormSubmit(event) {
+            event.preventDefault();
+            const idVal = document.getElementById('fish-id').value.trim();
+            const existingItem = idVal ? fishList.find(f => f.id === idVal) : null;
+            const morningChecked = document.getElementById('fed-morning-checkbox').checked;
+            const eveningChecked = document.getElementById('fed-evening-checkbox').checked;
+            const todayStr = getTodayDateString();
+
+            let nextMorningDate = '';
+            if (morningChecked) {
+                nextMorningDate = todayStr;
+            } else if (existingItem && existingItem.fedMorningDate && existingItem.fedMorningDate !== todayStr) {
+                nextMorningDate = existingItem.fedMorningDate;
+            }
+
+            let nextEveningDate = '';
+            if (eveningChecked) {
+                nextEveningDate = todayStr;
+            } else if (existingItem && existingItem.fedEveningDate && existingItem.fedEveningDate !== todayStr) {
+                nextEveningDate = existingItem.fedEveningDate;
+            }
+
+            let nextLastFedDate = '';
+            if (morningChecked || eveningChecked) {
+                nextLastFedDate = todayStr;
+            } else if (existingItem && existingItem.lastFedDate && existingItem.lastFedDate !== todayStr) {
+                nextLastFedDate = existingItem.lastFedDate;
+            }
+
+            const manualUrl = document.getElementById('photo-url-input').value.trim();
+            const hiddenPhoto = document.getElementById('photo-url').value.trim();
+            const resolvedPhoto = getSafePhotoSrc(manualUrl || hiddenPhoto || DEFAULT_FISH_PHOTO);
+
+            const nextItem = {
+                id: idVal || ('FISH-' + Date.now()),
+                tankCode: document.getElementById('tank-code').value.trim().toUpperCase(),
+                commonName: document.getElementById('common-name').value.trim(),
+                scientificName: document.getElementById('scientific-name').value.trim(),
+                quantity: Math.max(1, parseInt(document.getElementById('quantity').value, 10) || 1),
+                photoUrl: resolvedPhoto,
+                fedMorningDate: nextMorningDate,
+                fedEveningDate: nextEveningDate,
+                lastFedDate: nextLastFedDate,
+                entryDate: document.getElementById('entry-date').value || todayStr,
+                exitDate: document.getElementById('exit-date').value || '',
+                exitReason: document.getElementById('exit-reason').value.trim(),
+                dietType: document.getElementById('diet-type').value,
+                dietDetail: document.getElementById('diet-detail').value.trim(),
+                waterTemp: document.getElementById('water-temp').value.trim(),
+                waterPh: document.getElementById('water-ph').value.trim(),
+                healthStatus: document.getElementById('health-status').value,
+                notes: document.getElementById('notes').value.trim()
+            };
+
+            if (idVal) {
+                const idx = fishList.findIndex(f => f.id === idVal);
+                if (idx !== -1) {
+                    const prevItem = { ...fishList[idx] };
+                    fishList[idx] = nextItem;
+                    const diff = buildFishDiffSummary(prevItem, nextItem);
+                    recordFishActivity('EDIT', nextItem, diff);
+                    showToast(`Data "${nextItem.commonName}" diperbarui!`, 'success');
+                }
+            } else {
+                fishList.unshift(nextItem);
+                recordFishActivity('TAMBAH', nextItem, [
+                    `Menambahkan ${nextItem.quantity} ekor ke ${nextItem.tankCode}`,
+                    `Jadwal Makan Hari Ini: ${getMealStatusText(nextItem)}`,
+                    `Masuk: ${nextItem.entryDate}${nextItem.exitDate ? ` • Keluar: ${nextItem.exitDate} (${nextItem.exitReason || '-'})` : ''}`
+                ]);
+                showToast(`"${nextItem.commonName}" ditambahkan ke ${nextItem.tankCode}!`, 'success');
+            }
+
+            saveDatabase();
+            renderCatalog();
+            closeFormModal();
+        }
+
+        function openDeleteModal(fishId) {
+            const found = fishList.find(f => f.id === fishId);
+            if (!found) return;
+            deleteTargetId = fishId;
+            document.getElementById('delete-modal-text').textContent =
+                `Hapus "${found.commonName}" (${found.tankCode}) dari katalog akuarium?`;
+            document.getElementById('delete-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeDeleteModal() {
+            deleteTargetId = null;
+            document.getElementById('delete-modal').classList.add('hidden');
+        }
+
+        function confirmDeleteFish() {
+            if (!deleteTargetId) return;
+            const idx = fishList.findIndex(f => f.id === deleteTargetId);
+            if (idx !== -1) {
+                const removed = fishList[idx];
+                fishList.splice(idx, 1);
+                saveDatabase();
+                recordFishActivity('HAPUS', removed, [`Menghapus ${removed.quantity} ekor dari ${removed.tankCode}`]);
+                renderCatalog();
+                showToast(`"${removed.commonName}" dihapus.`, 'info');
+            }
+            closeDeleteModal();
+        }
+
+        // --- QR CODE GENERATOR ---
+        function renderQrCodeBox(containerId, text) {
+            const container = document.getElementById(containerId);
+            if (!container) return;
+            container.innerHTML = '';
+
+            if (typeof QRCode !== 'undefined') {
+                try {
+                    new QRCode(container, {
+                        text: String(text),
+                        width: 190,
+                        height: 190,
+                        colorDark: '#082f49',
+                        colorLight: '#ffffff',
+                        correctLevel: QRCode.CorrectLevel.M
+                    });
+                    return;
+                } catch (err) {
+                    container.innerHTML = '';
+                }
+            }
+
+            const canvas = document.createElement('canvas');
+            canvas.width = 190;
+            canvas.height = 190;
+            const ctx = canvas.getContext('2d');
+            if (ctx) {
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, 190, 190);
+                ctx.fillStyle = '#082f49';
+                let hash = 2166136261;
+                const s = String(text);
+                for (let i = 0; i < s.length; i++) {
+                    hash ^= s.charCodeAt(i);
+                    hash = Math.imul(hash, 16777619);
+                }
+                const cells = 21;
+                const size = 7;
+                const offset = 21;
+                for (let r = 0; r < cells; r++) {
+                    for (let c = 0; c < cells; c++) {
+                        const bit = ((hash >>> ((r * cells + c) % 24)) ^ (r * 13 + c * 7)) & 1;
+                        if (bit) {
+                            ctx.fillRect(offset + c * size, offset + r * size, size - 1, size - 1);
+                        }
+                    }
+                }
+            }
+            container.appendChild(canvas);
+        }
+
+        function openFishQrModal(fishId) {
+            const fish = fishList.find(f => f.id === fishId);
+            if (!fish) return;
+            currentQrTankCode = fish.tankCode;
+            currentQrFileName = `QR-${fish.tankCode}-${fish.commonName.replace(/\s+/g, '_')}.png`;
+            const payload = JSON.stringify({
+                type: 'AQUAVAULT_TANK',
+                tankCode: fish.tankCode,
+                focusFishId: fish.id
+            });
+            currentQrPayload = payload;
+
+            document.getElementById('qr-modal-title').textContent = `QR Label — ${fish.commonName}`;
+            document.getElementById('qr-label-badge').textContent = fish.tankCode;
+            document.getElementById('qr-label-heading').textContent = fish.commonName;
+            document.getElementById('qr-label-sub').textContent = `${fish.scientificName} • ${fish.quantity} ekor`;
+            document.getElementById('qr-payload-preview').textContent = payload;
+            document.getElementById('qr-drive-link-box').classList.add('hidden');
+            document.getElementById('btn-qr-tank-pdf-drive').classList.remove('hidden');
+
+            document.getElementById('qr-modal').classList.remove('hidden');
+            renderQrCodeBox('qr-code-container', payload);
+            lucide.createIcons();
+        }
+
+        function openTankQrModal(tankCode) {
+            const code = String(tankCode || '').toUpperCase().trim();
+            if (!code) return;
+            currentQrTankCode = code;
+            currentQrFileName = `QR-Akuarium-${code}.png`;
+            const residents = fishList.filter(f => (f.tankCode || '').toUpperCase() === code);
+            const payload = JSON.stringify({
+                type: 'AQUAVAULT_TANK',
+                tankCode: code
+            });
+            currentQrPayload = payload;
+
+            document.getElementById('qr-modal-title').textContent = `QR Akuarium ${code}`;
+            document.getElementById('qr-label-badge').textContent = code;
+            document.getElementById('qr-label-heading').textContent = `Akuarium ${code}`;
+            document.getElementById('qr-label-sub').textContent = `${residents.length} spesies terdaftar`;
+            document.getElementById('qr-payload-preview').textContent = payload;
+            document.getElementById('qr-drive-link-box').classList.add('hidden');
+            document.getElementById('btn-qr-tank-pdf-drive').classList.remove('hidden');
+
+            document.getElementById('qr-modal').classList.remove('hidden');
+            renderQrCodeBox('qr-code-container', payload);
+            lucide.createIcons();
+        }
+
+        function openQuickTankQr() {
+            const val = document.getElementById('quick-tank-qr')?.value;
+            if (!val) {
+                showToast('Pilih kode akuarium terlebih dahulu.', 'error');
+                return;
+            }
+            openTankQrModal(val);
+        }
+
+        function closeQrModal() {
+            document.getElementById('qr-modal').classList.add('hidden');
+        }
+
+        function downloadQrImage() {
+            const container = document.getElementById('qr-code-container');
+            const canvas = container?.querySelector('canvas');
+            const img = container?.querySelector('img');
+            let dataUrl = '';
+            if (canvas) {
+                dataUrl = canvas.toDataURL('image/png');
+            } else if (img && img.src) {
+                dataUrl = img.src;
+            }
+            if (!dataUrl) {
+                showToast('Gambar QR belum tersedia.', 'error');
+                return;
+            }
+            const link = document.createElement('a');
+            link.href = dataUrl;
+            link.download = currentQrFileName;
+            link.click();
+            showToast('QR Code berhasil diunduh!', 'success');
+        }
+
+        // --- SCANNER QR AKUARIUM ---
+        function openScannerModal() {
+            refreshTankDropdowns();
+            document.getElementById('scanner-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeScannerModal() {
+            stopCameraScanner();
+            document.getElementById('scanner-modal').classList.add('hidden');
+        }
+
+        function startCameraScanner() {
+            if (isCameraRunning) return;
+            if (typeof Html5Qrcode === 'undefined') {
+                showToast('Library scanner kamera tidak tersedia.', 'error');
+                return;
+            }
+            const readerEl = document.getElementById('qr-reader');
+            readerEl.innerHTML = '';
+            qrScannerInstance = new Html5Qrcode('qr-reader');
+            qrScannerInstance.start(
+                { facingMode: 'environment' },
+                { fps: 10, qrbox: { width: 190, height: 190 } },
+                (decodedText) => {
+                    stopCameraScanner();
+                    handleScannedText(decodedText);
+                },
+                () => {}
+            ).then(() => {
+                isCameraRunning = true;
+                showToast('Kamera QR aktif!', 'info');
+            }).catch(() => {
+                isCameraRunning = false;
+                readerEl.innerHTML = 'Kamera tidak dapat diakses. Gunakan tombol "Upload Gambar QR" atau simulasi di samping.';
+                showToast('Akses kamera ditolak atau tidak tersedia.', 'error');
+            });
+        }
+
+        function stopCameraScanner() {
+            if (qrScannerInstance && isCameraRunning) {
+                qrScannerInstance.stop().catch(() => {}).finally(() => {
+                    isCameraRunning = false;
+                });
+            }
+        }
+
+        function handleQrImageUpload(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            if (typeof Html5Qrcode === 'undefined') {
+                showToast('Library pemindai gambar belum siap.', 'error');
+                return;
+            }
+            const tempScanner = new Html5Qrcode('qr-reader');
+            tempScanner.scanFile(file, true)
+                .then(decodedText => {
+                    handleScannedText(decodedText);
+                })
+                .catch(() => {
+                    showToast('Tidak dapat membaca QR Code pada gambar tersebut.', 'error');
+                })
+                .finally(() => {
+                    event.target.value = '';
+                });
+        }
+
+        function simulateScanTank() {
+            const tankCode = document.getElementById('sim-tank-select')?.value;
+            if (!tankCode) {
+                showToast('Belum ada kode akuarium.', 'error');
+                return;
+            }
+            handleScannedText(JSON.stringify({ type: 'AQUAVAULT_TANK', tankCode }));
+        }
+
+        function saveScannedTankDailyCheck(tankCode) {
+            const code = String(tankCode || '').toUpperCase().trim();
+            if (!code) return;
+            const today = getTodayDateString();
+            const tankFishIds = fishList
+                .filter(f => (f.tankCode || '').toUpperCase() === code)
+                .map(f => String(f.id));
+
+            if (!tankFishIds.length) {
+                showToast(`Tidak ada data ikan di akuarium ${code}.`, 'error');
+                return;
+            }
+
+            const changes = [];
+            fishList = fishList.map(fish => {
+                const id = String(fish.id);
+                if (!tankFishIds.includes(id)) return fish;
+
+                const mEl = document.querySelector(`[data-scan-morning="${CSS.escape(id)}"]`);
+                const eEl = document.querySelector(`[data-scan-evening="${CSS.escape(id)}"]`);
+                const hEl = document.querySelector(`[data-scan-health="${CSS.escape(id)}"]`);
+                const aEl = document.querySelector(`[data-scan-appetite="${CSS.escape(id)}"]`);
+                const nEl = document.querySelector(`[data-scan-note="${CSS.escape(id)}"]`);
+
+                const nextM = mEl ? mEl.checked : isFedMorningToday(fish);
+                const nextE = eEl ? eEl.checked : isFedEveningToday(fish);
+                const nextHealth = hEl ? hEl.value : fish.healthStatus;
+                const nextAppetite = aEl ? aEl.value : (fish.dailyAppetite || 'Normal');
+                const nextNote = nEl ? nEl.value.trim() : (fish.dailyCheckNote || '');
+
+                const prevM = isFedMorningToday(fish);
+                const prevE = isFedEveningToday(fish);
+                if (
+                    prevM !== nextM ||
+                    prevE !== nextE ||
+                    fish.healthStatus !== nextHealth ||
+                    (fish.dailyAppetite || 'Normal') !== nextAppetite ||
+                    (fish.dailyCheckNote || '') !== nextNote
+                ) {
+                    const mealText = (nextM || nextE)
+                        ? `${nextM ? 'Pagi' : ''}${nextM && nextE ? '+' : ''}${nextE ? 'Sore' : ''}`
+                        : 'Belum';
+                    changes.push(`${fish.commonName}: Makan ${mealText}, Kondisi ${nextHealth}, Nafsu ${nextAppetite}${nextNote ? ` [${nextNote}]` : ''}`);
+                }
+
+                return {
+                    ...fish,
+                    fedMorningDate: nextM ? today : (fish.fedMorningDate && fish.fedMorningDate !== today ? fish.fedMorningDate : ''),
+                    fedEveningDate: nextE ? today : (fish.fedEveningDate && fish.fedEveningDate !== today ? fish.fedEveningDate : ''),
+                    lastFedDate: (nextM || nextE) ? today : (fish.lastFedDate && fish.lastFedDate !== today ? fish.lastFedDate : ''),
+                    healthStatus: nextHealth,
+                    dailyAppetite: nextAppetite,
+                    dailyCheckNote: nextNote
+                };
+            });
+
+            saveDatabase();
+            syncDailyDatabaseSnapshot(false);
+            recordFishActivity('EDIT', {
+                tankCode: code,
+                commonName: `Scan QR & Cek Harian (${code})`,
+                scientificName: 'Pengecekan Harian via QR'
+            }, changes.length ? changes : [`Pengecekan harian ${code} (${today}) dikonfirmasi`]);
+
+            renderCatalog();
+            handleScannedText(JSON.stringify({ type: 'AQUAVAULT_TANK', tankCode: code }));
+            showToast(`Pengecekan harian ${code} tersimpan & dashboard terupdate!`, 'success');
+        }
+
+        function handleScannedText(rawText) {
+            const text = String(rawText || '').trim();
+            if (!text) return;
+
+            if (/^https?:\/\//i.test(text)) {
+                const area = document.getElementById('scan-result-area');
+                area.classList.remove('hidden');
+                area.innerHTML = `
+                    <div class="bg-ocean-50 border border-ocean-200 rounded-xl p-4 space-y-2 text-xs">
+                        <p class="font-bold text-ocean-950">Tautan QR Terdeteksi:</p>
+                        <a href="${escapeHTML(text)}" target="_blank" rel="noopener noreferrer" class="text-ocean-700 underline break-all block">${escapeHTML(text)}</a>
+                        <a href="${escapeHTML(text)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-ocean-700 text-white font-bold mt-1">
+                            <span>Buka Tautan / Dokumen PDF</span>
+                        </a>
+                    </div>
+                `;
+                return;
+            }
+
+            let tankCode = text.toUpperCase();
+            try {
+                const parsed = JSON.parse(text);
+                if (parsed && parsed.tankCode) tankCode = String(parsed.tankCode).toUpperCase();
+            } catch (err) {
+                // Gunakan teks mentah sebagai kode tangki
+            }
+
+            const residents = fishList.filter(f => (f.tankCode || '').toUpperCase() === tankCode);
+            const totalPop = residents.reduce((s, f) => s + (Number(f.quantity) || 0), 0);
+            const tankCond = getTankConditionInfo(tankCode);
+            const area = document.getElementById('scan-result-area');
+            area.classList.remove('hidden');
+
+            if (!residents.length) {
+                area.innerHTML = `
+                    <div class="bg-amber-50 border border-amber-200 rounded-xl p-4 text-xs text-amber-900 space-y-1">
+                        <p>Kode akuarium <strong>${escapeHTML(tankCode)}</strong> dipindai, namun belum ada data ikan terdaftar.</p>
+                        <p>Kondisi Akuarium: <strong>${escapeHTML(tankCond.status)}</strong>${tankCond.notes ? ` — ${escapeHTML(tankCond.notes)}` : ''}</p>
+                    </div>
+                `;
+                return;
+            }
+
+            area.innerHTML = `
+                <div class="flex flex-wrap items-center justify-between gap-2 bg-ocean-50 border border-ocean-200 rounded-xl p-3.5">
+                    <div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <h4 class="text-sm font-extrabold text-ocean-950">Pengecekan Harian — Akuarium ${escapeHTML(tankCode)}</h4>
+                            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold border ${getTankConditionBadgeClass(tankCond.status)}">${escapeHTML(tankCond.status)}</span>
+                        </div>
+                        <p class="text-xs text-slate-600">${residents.length} spesies • ${totalPop} ekor • Tanggal: <strong>${escapeHTML(getTodayDateString())}</strong></p>
+                        ${tankCond.notes ? `<p class="text-xs text-rose-700 mt-0.5">Catatan Kondisi: ${escapeHTML(tankCond.notes)}</p>` : ''}
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="saveScannedTankDailyCheck('${escapeHTML(tankCode)}')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs shadow cursor-pointer">
+                            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                            <span>Simpan & Update Dashboard</span>
+                        </button>
+                        <button type="button" onclick="downloadTankPDF('${escapeHTML(tankCode)}')" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs cursor-pointer">
+                            <i data-lucide="file-down" class="w-4 h-4"></i>
+                            <span>PDF ${escapeHTML(tankCode)}</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="space-y-2.5">
+                    ${residents.map(f => {
+                        const m = isFedMorningToday(f);
+                        const e = isFedEveningToday(f);
+                        const appetiteVal = f.dailyAppetite || 'Normal';
+                        const noteVal = f.dailyCheckNote || '';
+                        return `
+                            <div class="bg-white p-3.5 rounded-xl border border-slate-200 text-xs space-y-2.5">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div class="flex items-center gap-2.5">
+                                        <img src="${escapeHTML(getSafePhotoSrc(f.photoUrl))}" onerror="this.onerror=null;this.src='${DEFAULT_FISH_PHOTO}';" alt="${escapeHTML(f.commonName)}" class="w-11 h-9 object-cover rounded-lg border border-slate-200 shrink-0">
+                                        <div>
+                                            <p class="font-bold text-slate-800">${escapeHTML(f.commonName)} <span class="italic font-normal text-slate-500">(${escapeHTML(f.scientificName)}) • ${Number(f.quantity)} ekor</span></p>
+                                            <p class="text-[11px] text-slate-500">Masuk: <strong>${escapeHTML(f.entryDate || '-')}</strong> • Keluar: <strong>${escapeHTML(f.exitDate || '-')}</strong>${f.exitReason ? ` (${escapeHTML(f.exitReason)})` : ''}</p>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center gap-3">
+                                        <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold ${m ? 'text-emerald-700' : 'text-slate-600'}">
+                                            <input type="checkbox" data-scan-morning="${escapeHTML(f.id)}" ${m ? 'checked' : ''} class="w-4 h-4 rounded text-emerald-600 border-slate-300">
+                                            <span>Makan Pagi</span>
+                                        </label>
+                                        <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold ${e ? 'text-emerald-700' : 'text-slate-600'}">
+                                            <input type="checkbox" data-scan-evening="${escapeHTML(f.id)}" ${e ? 'checked' : ''} class="w-4 h-4 rounded text-emerald-600 border-slate-300">
+                                            <span>Makan Sore</span>
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                                    <div class="sm:col-span-3">
+                                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Kondisi Ikan</label>
+                                        <select data-scan-health="${escapeHTML(f.id)}" class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs">
+                                            ${['Sehat', 'Karantina', 'Pemulihan', 'Sakit'].map(st => `<option value="${st}" ${f.healthStatus === st ? 'selected' : ''}>${st}</option>`).join('')}
+                                        </select>
+                                    </div>
+                                    <div class="sm:col-span-3">
+                                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Nafsu Makan</label>
+                                        <select data-scan-appetite="${escapeHTML(f.id)}" class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs">
+                                            ${['Rakus / Sangat Baik', 'Normal', 'Menurun', 'Tidak Mau Makan'].map(ap => `<option value="${ap}" ${appetiteVal === ap ? 'selected' : ''}>${ap}</option>`).join('')}
+                                        </select>
+                                    </div>
+                                    <div class="sm:col-span-6">
+                                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Catatan Cek Harian</label>
+                                        <input type="text" data-scan-note="${escapeHTML(f.id)}" value="${escapeHTML(noteVal)}" placeholder="Catatan kondisi ikan hari ini..." class="w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs">
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+            lucide.createIcons();
+        }
+
+        // --- EKSPOR PDF & EXCEL ---
+        function loadImageForPdf(url) {
+            return new Promise((resolve) => {
+                const safeSrc = getSafePhotoSrc(url);
+                if (safeSrc.startsWith('data:image/')) {
+                    const fmt = safeSrc.includes('image/png') ? 'PNG' : 'JPEG';
+                    resolve({ dataUrl: safeSrc, format: fmt });
+                    return;
+                }
+                const img = new Image();
+                img.crossOrigin = 'anonymous';
+                img.onload = () => {
+                    try {
+                        const canvas = document.createElement('canvas');
+                        canvas.width = img.naturalWidth || 160;
+                        canvas.height = img.naturalHeight || 110;
+                        const ctx = canvas.getContext('2d');
+                        if (!ctx) return resolve(null);
+                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                        resolve({ dataUrl: canvas.toDataURL('image/jpeg', 0.85), format: 'JPEG' });
+                    } catch (err) {
+                        resolve(null);
+                    }
+                };
+                img.onerror = () => resolve(null);
+                img.src = safeSrc;
+            });
+        }
+
+        async function buildFishPDFDoc(rowsData, titleText = 'Laporan Katalog Ikan Akuarium') {
+            if (!window.jspdf || !window.jspdf.jsPDF) {
+                throw new Error('Library jsPDF belum dimuat.');
+            }
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+            const totalPop = rowsData.reduce((s, f) => s + (Number(f.quantity) || 0), 0);
+
+            const photoMap = new Map();
+            for (const f of rowsData) {
+                const key = String(f.id);
+                if (!photoMap.has(key)) {
+                    const loaded = await loadImageForPdf(f.photoUrl);
+                    if (loaded) photoMap.set(key, loaded);
+                }
+            }
+
+            doc.setFontSize(14);
+            doc.setTextColor(8, 47, 73);
+            doc.text(titleText, 14, 15);
+
+            doc.setFontSize(9);
+            doc.setTextColor(71, 85, 105);
+            doc.text(`Dicetak: ${new Date().toLocaleString('id-ID')} • Total Spesies: ${rowsData.length} • Total Populasi: ${totalPop} ekor`, 14, 22);
+
+            doc.autoTable({
+                head: [['Foto', 'Akuarium', 'Nama Ikan', 'Jumlah', 'Makan (Pagi/Sore)', 'Pakan & Detail', 'Suhu & pH', 'Masuk / Keluar', 'Alasan Keluar', 'Status']],
+                body: rowsData.map(f => [
+                    '',
+                    f.tankCode,
+                    `${f.commonName}\n(${f.scientificName})`,
+                    `${Number(f.quantity)} ekor`,
+                    getMealStatusText(f),
+                    `${f.dietType}: ${f.dietDetail}`,
+                    `${f.waterTemp} | pH ${f.waterPh}`,
+                    `${f.entryDate || '-'} / ${f.exitDate || '-'}`,
+                    f.exitReason || '-',
+                    (() => {
+                        const tc = getTankConditionInfo(f.tankCode);
+                        return tc.status === 'Normal' ? f.healthStatus : `${f.healthStatus}\n(Tangki: ${tc.status}${tc.notes ? ` - ${tc.notes}` : ''})`;
+                    })()
+                ]),
+                startY: 27,
+                theme: 'grid',
+                headStyles: { fillColor: [2, 132, 199], textColor: 255, fontSize: 7.5 },
+                styles: { fontSize: 7, cellPadding: 2, overflow: 'linebreak', minCellHeight: 16, valign: 'middle' },
+                columnStyles: {
+                    0: { cellWidth: 22 }
+                },
+                didDrawCell: (data) => {
+                    if (data.section === 'body' && data.column.index === 0) {
+                        const rowFish = rowsData[data.row.index];
+                        const imgObj = rowFish ? photoMap.get(String(rowFish.id)) : null;
+                        if (imgObj && imgObj.dataUrl) {
+                            const pad = 1.5;
+                            const imgW = Math.max(4, data.cell.width - pad * 2);
+                            const imgH = Math.max(4, data.cell.height - pad * 2);
+                            try {
+                                doc.addImage(imgObj.dataUrl, imgObj.format, data.cell.x + pad, data.cell.y + pad, imgW, imgH);
+                            } catch (err) {
+                                // Lewati jika format gambar tidak didukung jsPDF
+                            }
+                        }
+                    }
+                }
+            });
+
+            return doc;
+        }
+
+        async function exportToPDF() {
+            try {
+                const doc = await buildFishPDFDoc(fishList, 'Laporan Lengkap Katalog Ikan Akuarium');
+                doc.save(`AquaVault-Katalog-${getTodayDateString()}.pdf`);
+                showToast('Laporan PDF beserta foto ikan berhasil diunduh!', 'success');
+            } catch (err) {
+                showToast(err.message || 'Gagal membuat PDF.', 'error');
+            }
+        }
+
+        async function downloadTankPDF(tankCode) {
+            const code = String(tankCode || '').toUpperCase();
+            const rows = fishList.filter(f => (f.tankCode || '').toUpperCase() === code);
+            if (!rows.length) {
+                showToast('Tidak ada data ikan pada akuarium ini.', 'error');
+                return;
+            }
+            try {
+                const doc = await buildFishPDFDoc(rows, `Laporan Informasi Akuarium ${code}`);
+                doc.save(`AquaVault-${code}-${getTodayDateString()}.pdf`);
+                showToast(`PDF Akuarium ${code} beserta foto berhasil diunduh!`, 'success');
+            } catch (err) {
+                showToast(err.message || 'Gagal membuat PDF akuarium.', 'error');
+            }
+        }
+
+        function buildExcelHtml(rowsData) {
+            const totalPop = rowsData.reduce((s, f) => s + (Number(f.quantity) || 0), 0);
+            return `
+                <html>
+                <head><meta charset="UTF-8"></head>
+                <body>
+                    <table>
+                        <thead>
+                            <tr style="background-color:#0369a1;color:#ffffff;font-weight:bold;">
+                                <th style="border:1px solid #0284c7;padding:8px;">No</th>
+                                <th style="border:1px solid #0284c7;padding:8px;">Akuarium</th>
+                                <th style="border:1px solid #0284c7;padding:8px;">Nama Ikan</th>
+                                <th style="border:1px solid #0284c7;padding:8px;">Nama Ilmiah</th>
+                                <th style="border:1px solid #0284c7;padding:8px;">Jumlah (Ekor)</th>
+                                <th style="border:1px solid #0284c7;padding:8px;">Makan Hari Ini</th>
+                                <th style="border:1px solid #0284c7;padding:8px;">Jenis Pakan</th>
+                                <th style="border:1px solid #0284c7;padding:8px;">Detail Pakan</th>
+                                <th style="border:1px solid #0284c7;padding:8px;">Suhu Ideal</th>
+                                <th style="border:1px solid #0284c7;padding:8px;">pH Ideal</th>
+                                <th style="border:1px solid #0284c7;padding:8px;">Tanggal Masuk</th>
+                                <th style="border:1px solid #0284c7;padding:8px;">Tanggal Keluar</th>
+                                <th style="border:1px solid #0284c7;padding:8px;">Alasan Keluar</th>
+                                <th style="border:1px solid #0284c7;padding:8px;">Status Kesehatan</th>
+                                <th style="border:1px solid #0284c7;padding:8px;">Catatan Khusus</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${rowsData.map((f, i) => `
+                                <tr>
+                                    <td style="border:1px solid #cbd5e1;padding:6px;text-align:center;">${i + 1}</td>
+                                    <td style="border:1px solid #cbd5e1;padding:6px;font-weight:bold;">${escapeHTML(f.tankCode)}</td>
+                                    <td style="border:1px solid #cbd5e1;padding:6px;">${escapeHTML(f.commonName)}</td>
+                                    <td style="border:1px solid #cbd5e1;padding:6px;font-style:italic;">${escapeHTML(f.scientificName)}</td>
+                                    <td style="border:1px solid #cbd5e1;padding:6px;text-align:right;">${Number(f.quantity)}</td>
+                                    <td style="border:1px solid #cbd5e1;padding:6px;text-align:center;">${isFedToday(f) ? 'Sudah Makan' : 'Belum'}</td>
+                                    <td style="border:1px solid #cbd5e1;padding:6px;">${escapeHTML(f.dietType)}</td>
+                                    <td style="border:1px solid #cbd5e1;padding:6px;">${escapeHTML(f.dietDetail)}</td>
+                                    <td style="border:1px solid #cbd5e1;padding:6px;">${escapeHTML(f.waterTemp)}</td>
+                                    <td style="border:1px solid #cbd5e1;padding:6px;">${escapeHTML(f.waterPh)}</td>
+                                    <td style="border:1px solid #cbd5e1;padding:6px;">${escapeHTML(f.entryDate || '-')}</td>
+                                    <td style="border:1px solid #cbd5e1;padding:6px;">${escapeHTML(f.exitDate || '-')}</td>
+                                    <td style="border:1px solid #cbd5e1;padding:6px;">${escapeHTML(f.exitReason || '-')}</td>
+                                    <td style="border:1px solid #cbd5e1;padding:6px;">${escapeHTML(f.healthStatus)}${(() => { const tc = getTankConditionInfo(f.tankCode); return tc.status !== 'Normal' ? ` (Tangki: ${tc.status}${tc.notes ? ` - ${tc.notes}` : ''})` : ''; })()}</td>
+                                    <td style="border:1px solid #cbd5e1;padding:6px;">${escapeHTML(f.notes || '-')}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                        <tfoot>
+                            <tr style="background-color:#e0f2fe;font-weight:bold;">
+                                <td colspan="4" style="border:1px solid #cbd5e1;padding:7px;text-align:right;">Total (${rowsData.length} Spesies):</td>
+                                <td style="border:1px solid #cbd5e1;padding:7px;text-align:right;">${totalPop}</td>
+                                <td colspan="10" style="border:1px solid #cbd5e1;padding:7px;"></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </body>
+                </html>
+            `;
+        }
+
+        function exportToExcel() {
+            const html = buildExcelHtml(fishList);
+            const blob = new Blob(['\ufeff', html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `AquaVault-Katalog-${getTodayDateString()}.xls`;
+            link.click();
+            URL.revokeObjectURL(url);
+            showToast('File Excel (.xls) berhasil diunduh!', 'success');
+        }
+
+        // --- GOOGLE DRIVE (APPS SCRIPT) ---
+        function openDriveModal() {
+            document.getElementById('drive-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeDriveModal() {
+            document.getElementById('drive-modal').classList.add('hidden');
+        }
+
+        function getAppsScriptUrl() {
+            const input = document.getElementById('apps-script-url');
+            const val = (input?.value || localStorage.getItem(STORAGE_KEY_SCRIPT_URL) || DEFAULT_APPS_SCRIPT_URL).trim();
+            return val;
+        }
+
+        function saveAppsScriptUrl() {
+            const val = (document.getElementById('apps-script-url')?.value || '').trim();
+            localStorage.setItem(STORAGE_KEY_SCRIPT_URL, val);
+        }
+
+        function utf8ToBase64(str) {
+            const bytes = new TextEncoder().encode(str);
+            let bin = '';
+            for (let i = 0; i < bytes.length; i++) {
+                bin += String.fromCharCode(bytes[i]);
+            }
+            return btoa(bin);
+        }
+
+        async function sendPayloadToAppsScript({ fileName, mimeType, base64Data, folderName = 'AquaVault' }) {
+            const scriptUrl = getAppsScriptUrl();
+            if (!scriptUrl) {
+                throw new Error('Masukkan URL Google Apps Script terlebih dahulu.');
+            }
+            const res = await fetch(scriptUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({ fileName, mimeType, base64Data, folderName })
+            });
+            const data = await res.json();
+            if (!data || !data.ok) {
+                throw new Error(data?.error || 'Respons Google Apps Script tidak valid.');
+            }
+            return data;
+        }
+
+        async function uploadReportToDrive(format) {
+            const statusBox = document.getElementById('drive-upload-status');
+            statusBox.classList.remove('hidden');
+            statusBox.textContent = 'Mengunggah file ke folder AquaVault di Google Drive...';
+
+            try {
+                let fileName = '';
+                let mimeType = '';
+                let base64Data = '';
+
+                if (format === 'pdf') {
+                    const doc = await buildFishPDFDoc(fishList, 'Laporan Katalog Ikan Akuarium');
+                    const dataUri = doc.output('datauristring');
+                    base64Data = dataUri.split(',')[1] || '';
+                    mimeType = 'application/pdf';
+                    fileName = `AquaVault-Laporan-${getTodayDateString()}.pdf`;
+                } else if (format === 'xls') {
+                    const html = buildExcelHtml(fishList);
+                    base64Data = utf8ToBase64('\ufeff' + html);
+                    mimeType = 'application/vnd.ms-excel';
+                    fileName = `AquaVault-Katalog-${getTodayDateString()}.xls`;
+                } else {
+                    const jsonStr = JSON.stringify({ exportedAt: new Date().toISOString(), fishList }, null, 2);
+                    base64Data = utf8ToBase64(jsonStr);
+                    mimeType = 'application/json';
+                    fileName = `AquaVault-Backup-${getTodayDateString()}.json`;
+                }
+
+                const result = await sendPayloadToAppsScript({ fileName, mimeType, base64Data, folderName: 'AquaVault' });
+                statusBox.innerHTML = `
+                    <p class="font-bold">Berhasil diunggah ke folder AquaVault!</p>
+                    <p>File: <strong>${escapeHTML(fileName)}</strong></p>
+                    ${result.url ? `<a href="${escapeHTML(result.url)}" target="_blank" rel="noopener noreferrer" class="text-ocean-700 underline break-all block">${escapeHTML(result.url)}</a>` : ''}
+                `;
+                showToast('Berhasil dikirim ke Google Drive!', 'success');
+            } catch (err) {
+                statusBox.innerHTML = `<p class="font-bold text-rose-700">Gagal mengunggah: ${escapeHTML(err.message)}</p>`;
+                showToast(err.message || 'Gagal mengirim ke Google Drive.', 'error');
+            }
+        }
+
+        async function uploadTankPdfAndSetQrLink() {
+            const code = currentQrTankCode;
+            if (!code) return;
+            const rows = fishList.filter(f => (f.tankCode || '').toUpperCase() === code);
+            if (!rows.length) {
+                showToast('Tidak ada data ikan pada akuarium ini.', 'error');
+                return;
+            }
+
+            try {
+                showToast(`Membuat PDF & mengunggah ${code} ke Google Drive...`, 'info');
+                const doc = await buildFishPDFDoc(rows, `Laporan Informasi Akuarium ${code}`);
+                const dataUri = doc.output('datauristring');
+                const base64Data = dataUri.split(',')[1] || '';
+                const fileName = `AquaVault-${code}-${getTodayDateString()}.pdf`;
+
+                const result = await sendPayloadToAppsScript({
+                    fileName,
+                    mimeType: 'application/pdf',
+                    base64Data,
+                    folderName: 'AquaVault'
+                });
+
+                if (result.url) {
+                    currentQrPayload = result.url;
+                    document.getElementById('qr-payload-preview').textContent = result.url;
+                    document.getElementById('qr-drive-link-box').classList.remove('hidden');
+                    const anchor = document.getElementById('qr-drive-link-anchor');
+                    anchor.href = result.url;
+                    anchor.textContent = result.url;
+                    renderQrCodeBox('qr-code-container', result.url);
+                }
+                showToast(`QR Code ${code} kini mengarah ke PDF Google Drive!`, 'success');
+            } catch (err) {
+                showToast(err.message || 'Gagal membuat PDF ke Google Drive.', 'error');
+            }
+        }
+
+        // --- LOG PERUBAHAN ---
+        function openLogsModal() {
+            renderActivityLogs();
+            document.getElementById('logs-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeLogsModal() {
+            document.getElementById('logs-modal').classList.add('hidden');
+        }
+
+        function renderActivityLogs() {
+            const container = document.getElementById('logs-list-container');
+            if (!container) return;
+            if (!activityLogs.length) {
+                container.innerHTML = `<p class="text-xs text-slate-500 text-center py-6">Belum ada riwayat perubahan data ikan.</p>`;
+                return;
+            }
+            container.innerHTML = activityLogs.map(log => {
+                const badgeStyle = log.action === 'TAMBAH'
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : log.action === 'HAPUS'
+                        ? 'bg-rose-100 text-rose-800'
+                        : 'bg-sky-100 text-sky-800';
+                return `
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs space-y-1.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <span class="px-2 py-0.5 rounded-md font-bold text-[11px] ${badgeStyle}">${escapeHTML(log.action)}</span>
+                                <span class="font-bold text-slate-800">${escapeHTML(log.commonName)} (${escapeHTML(log.tankCode)})</span>
+                            </div>
+                            <span class="text-[11px] text-slate-400">${escapeHTML(log.timestamp)}</span>
+                        </div>
+                        ${Array.isArray(log.details) && log.details.length ? `
+                            <ul class="list-disc list-inside text-slate-600 space-y-0.5">
+                                ${log.details.map(d => `<li>${escapeHTML(d)}</li>`).join('')}
+                            </ul>
+                        ` : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function clearActivityLogs() {
+            activityLogs = [];
+            saveLogs();
+            renderActivityLogs();
+            showToast('Riwayat log perubahan dibersihkan.', 'info');
+        }
+
+        function buildActivityLogsSpreadsheetHtml() {
+            return `
+                <html>
+                <head><meta charset="UTF-8"></head>
+                <body>
+                    <table>
+                        <thead>
+                            <tr style="background-color:#0369a1;color:#ffffff;font-weight:bold;">
+                                <th style="border:1px solid #0284c7;padding:8px;">No</th>
+                                <th style="border:1px solid #0284c7;padding:8px;">Waktu</th>
+                                <th style="border:1px solid #0284c7;padding:8px;">Aksi</th>
+                                <th style="border:1px solid #0284c7;padding:8px;">Akuarium</th>
+                                <th style="border:1px solid #0284c7;padding:8px;">Nama Ikan</th>
+                                <th style="border:1px solid #0284c7;padding:8px;">Rincian Perubahan</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${activityLogs.map((l, idx) => `
+                                <tr>
+                                    <td style="border:1px solid #cbd5e1;padding:6px;text-align:center;">${idx + 1}</td>
+                                    <td style="border:1px solid #cbd5e1;padding:6px;">${escapeHTML(l.timestamp)}</td>
+                                    <td style="border:1px solid #cbd5e1;padding:6px;font-weight:bold;">${escapeHTML(l.action)}</td>
+                                    <td style="border:1px solid #cbd5e1;padding:6px;">${escapeHTML(l.tankCode)}</td>
+                                    <td style="border:1px solid #cbd5e1;padding:6px;">${escapeHTML(l.commonName)}</td>
+                                    <td style="border:1px solid #cbd5e1;padding:6px;">${escapeHTML((l.details || []).join('; '))}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </body>
+                </html>
+            `;
+        }
+
+        async function uploadLogsSpreadsheetToDrive() {
+            const box = document.getElementById('log-drive-share-box');
+            box.classList.remove('hidden');
+            box.textContent = 'Mengunggah log perubahan ke Google Drive...';
+            try {
+                const html = buildActivityLogsSpreadsheetHtml();
+                const fileName = `AquaVault-Log-Perubahan-${getTodayDateString()}.xls`;
+                const result = await sendPayloadToAppsScript({
+                    fileName,
+                    mimeType: 'application/vnd.ms-excel',
+                    base64Data: utf8ToBase64('\ufeff' + html),
+                    folderName: 'AquaVault'
+                });
+                box.innerHTML = `
+                    <p class="font-bold text-emerald-900">Log berhasil dikirim ke folder AquaVault!</p>
+                    ${result.url ? `<a href="${escapeHTML(result.url)}" target="_blank" rel="noopener noreferrer" class="text-ocean-700 underline break-all block">${escapeHTML(result.url)}</a>` : ''}
+                `;
+                showToast('Log perubahan berhasil dikirim ke Google Drive!', 'success');
+            } catch (err) {
+                box.innerHTML = `<p class="font-bold text-rose-700">Gagal: ${escapeHTML(err.message)}</p>`;
+                showToast(err.message || 'Gagal mengirim log ke Drive.', 'error');
+            }
+        }
+
+        // --- INISIALISASI ---
+        window.addEventListener('DOMContentLoaded', () => {
+            loadDatabase();
+            renderCatalog();
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
